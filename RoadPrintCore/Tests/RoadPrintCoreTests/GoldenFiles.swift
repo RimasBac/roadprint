@@ -32,7 +32,7 @@ enum GoldenFiles {
         let expected = try load(name)
         guard actual != expected else { return }
         let a = [UInt8](actual), e = [UInt8](expected)
-        let i = zip(a, e).firstIndex { $0 != $1 } ?? min(a.count, e.count)
+        let i = (0..<min(a.count, e.count)).first { a[$0] != e[$0] } ?? min(a.count, e.count)
         let got = i < a.count ? String(a[i]) : "end", want = i < e.count ? String(e[i]) : "end"
         Issue.record("\(name): first difference at byte \(i): \(got) vs \(want); lengths \(a.count) vs \(e.count)",
                      sourceLocation: sourceLocation)
