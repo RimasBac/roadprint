@@ -80,7 +80,8 @@ public actor FileTripStore: TripStore {
         }
     }
 
-    public func flush() throws {
+    // async: in async code Swift would otherwise pick TripStore's empty default `flush() async`.
+    public func flush() async throws {
         for id in pending.keys { try flushTrip(id) }
     }
 
