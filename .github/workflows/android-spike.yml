@@ -60,6 +60,12 @@ jobs:
           android-api-level: 29
           free-disk-space: true
           copy-files: ${{ github.workspace }}/build/android-bundles/RoadPrintCore_RoadPrintCore.resources ${{ github.workspace }}/build/android-bundles/RoadPrintCore_RoadPrintCoreTests.resources
+      - name: Diagnose resource lookup
+        if: always()
+        run: |
+          # Where does the Swift 6.4 generated accessor look for RoadPrintCore_RoadPrintCore? (spike report)
+          find RoadPrintCore/.build -name 'resource_bundle_accessor.swift' -path '*RoadPrintCore*' | head -3 | while read -r f; do echo "== $f"; cat "$f"; done
+          find RoadPrintCore/.build/out/Products -maxdepth 2 \( -name '*.resources' -o -name '*.bundle' \) | head -20
 
   bridge:
     runs-on: ubuntu-24.04

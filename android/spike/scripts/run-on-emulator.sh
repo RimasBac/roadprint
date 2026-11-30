@@ -9,7 +9,8 @@ adb shell am start -W -n com.rimasbac.roadprint.spike/.SpikeActivity
 for _ in $(seq 1 90); do
   line=$(adb logcat -d -s RPSPIKE | grep -m1 'RPSPIKE {' || true)
   if [ -n "$line" ]; then
-    printf '%s\n' "${line#*RPSPIKE }" > metrics.json
+    # logcat pads the tag ("I RPSPIKE : RPSPIKE {...}"): keep from the JSON's opening brace.
+    printf '{%s\n' "${line#*RPSPIKE \{}" > metrics.json
     cat metrics.json
     exit 0
   fi
