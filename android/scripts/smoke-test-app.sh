@@ -25,6 +25,38 @@ shot 3-trips 4
 adb shell am start -W --es rp.tab you -n "$pkg/$activity"
 shot 4-you 3
 
+# Record a short drive: tap Start Trip, feed GPS fixes about 110 m apart every 3 s (about 130 km/h),
+# tap End Trip, and check that the trips list grows from 1 to 2.
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  local b
+  b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep "text=\"$1\"" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ')
+  [ -n "$b" ] || { echo "::error::no \"$1\" on screen"; return 1; }
+  set -- $b
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+count_trips() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -c -E 'text="[0-9.,]+ (km|mi)"' || true
+}
+adb shell am start -W --es rp.tab record -n "$pkg/$activity"
+sleep 3
+tap_text "Start Trip"
+sleep 3
+for i in $(seq 0 24); do
+  lat=$(awk -v i="$i" 'BEGIN { printf "%.6f", 39.0 + i * 0.001 }')
+  adb emu geo fix -120.0 "$lat" 1500
+  sleep 3
+done
+shot 5-recording 1
+tap_text "End Trip"
+shot 6-recorded-trip 10
+adb shell am start -W --es rp.tab trips -n "$pkg/$activity"
+shot 7-trips-after-recording 4
+trips=$(count_trips)
+echo "trips listed after recording: $trips"
+[ "$trips" -ge 2 ] || { echo "::error::the recorded trip is not in the list ($trips)"; adb logcat -d > "$out/logcat.txt"; exit 1; }
+
 adb logcat -d > "$out/logcat.txt"
 grep -E "RoadPrint|AndroidRuntime" "$out/logcat.txt" | tail -40 || true
 if grep -q "FATAL EXCEPTION" "$out/logcat.txt"; then
