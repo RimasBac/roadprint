@@ -43,14 +43,15 @@ jobs:
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/${NDK#ndk;}" >> "$GITHUB_ENV"
           grep Pkg.Revision "$ANDROID_HOME/ndk/${NDK#ndk;}/source.properties"
       - name: Resource bundles for the emulator
-        # Swift 6.4's build system leaves no *.resources next to the Android test runner, and Bundle.module
-        # then calls fatalError. Build both bundles in SwiftPM's Linux layout; the action copies them next
-        # to the runner, where Bundle.module looks first.
+        # Swift 6.4's build system leaves no resource bundle next to the Android test runner, and Bundle.module
+        # then calls fatalError. Its generated accessor looks for <Package>_<Target>.bundle in Bundle.main's
+        # resourceURL/bundleURL (run 46388070027), so build both bundles under that name; the action copies
+        # them next to the runner.
         run: &bundles |
           B=$GITHUB_WORKSPACE/build/android-bundles
-          mkdir -p $B/RoadPrintCore_RoadPrintCore.resources $B/RoadPrintCore_RoadPrintCoreTests.resources
-          cp RoadPrintCore/Sources/RoadPrintCore/Resources/{places.rpgeo,roads.rpgeo,areas.rppl} $B/RoadPrintCore_RoadPrintCore.resources/
-          cp -R RoadPrintCore/Tests/RoadPrintCoreTests/Fixtures $B/RoadPrintCore_RoadPrintCoreTests.resources/
+          mkdir -p $B/RoadPrintCore_RoadPrintCore.bundle $B/RoadPrintCore_RoadPrintCoreTests.bundle
+          cp RoadPrintCore/Sources/RoadPrintCore/Resources/{places.rpgeo,roads.rpgeo,areas.rppl} $B/RoadPrintCore_RoadPrintCore.bundle/
+          cp -R RoadPrintCore/Tests/RoadPrintCoreTests/Fixtures $B/RoadPrintCore_RoadPrintCoreTests.bundle/
           find $B -maxdepth 2 | head -20
       - uses: skiptools/swift-android-action@2044b79660f201ccef8cbce62877e4ec5409f9c8 # v2.9.5
         with:
@@ -59,7 +60,7 @@ jobs:
           package-path: RoadPrintCore
           android-api-level: 29
           free-disk-space: true
-          copy-files: ${{ github.workspace }}/build/android-bundles/RoadPrintCore_RoadPrintCore.resources ${{ github.workspace }}/build/android-bundles/RoadPrintCore_RoadPrintCoreTests.resources
+          copy-files: ${{ github.workspace }}/build/android-bundles/RoadPrintCore_RoadPrintCore.bundle ${{ github.workspace }}/build/android-bundles/RoadPrintCore_RoadPrintCoreTests.bundle
       - name: Diagnose resource lookup
         if: always()
         run: |
@@ -133,7 +134,7 @@ jobs:
             [ -e "$entry" ] || continue
             python3 android/spike/scripts/collect-native-libs.py "$NDK_BIN" arm64-v8a "$entry" out/core-tests-arm64 "out/libs-tests-$(basename "$entry").txt" $SEARCH
           done
-          cp -R build/android-bundles/*.resources out/core-tests-arm64/
+          cp -R build/android-bundles/*.bundle out/core-tests-arm64/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native
