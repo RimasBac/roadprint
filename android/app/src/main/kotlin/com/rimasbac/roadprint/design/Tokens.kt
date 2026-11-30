@@ -82,4 +82,41 @@ object Tokens {
         const val routeGlowBlur = 6f
         const val summitOutline = 2f
     }
+    object Opacity {
+        const val disabled = 0.4f
+        const val regionLabel = 0.35f
+        const val routeGlow = 0.45f
+        const val scrubRule = 0.5f
+    }
+    /** theme.draw values (RPTheme.Draw on iOS). */
+    object DrawNight {
+        const val areaFillOpacity = 0.14f
+        const val cardBorder = false
+        const val elevationFillOpacity = 0.5f
+        const val routeEdgeExtra = 2.2f
+        const val routeGlow = true
+        const val summitOutlineOnBackground = true
+    }
+    /** theme.draw values (RPTheme.Draw on iOS). */
+    object DrawDay {
+        const val areaFillOpacity = 0.16f
+        const val cardBorder = true
+        const val elevationFillOpacity = 0.34f
+        const val routeEdgeExtra = 2.2f
+        const val routeGlow = false
+        const val summitOutlineOnBackground = false
+    }
+    /** Text styles (RPType on iOS). Sizes in sp, tracking in points as on iOS. */
+    object Type {
+        val axis = TypeToken("Inter", 400, 11f, 0f, upper = false, fixed = false)
+        val body = TypeToken("Inter", 400, 16f, 0f, upper = false, fixed = false)
+        val button = TypeToken("Inter", 600, 17f, 0f, upper = false, fixed = false)
+        val cardTitle = TypeToken("Inter", 600, 12f, 0.8f, upper = true, fixed = false)
+        val mapLabel = TypeToken("Inter", 500, 12f, 0f, upper = false, fixed = false)
+        val regionLabel = TypeToken("Inter", 600, 13f, 2.5f, upper = true, fixed = true)
+        val screenTitle = TypeToken("Inter", 700, 22f, 0f, upper = false, fixed = false)
+        val statLabel = TypeToken("Inter", 400, 13f, 0f, upper = false, fixed = false)
+        val statNumber = TypeToken("Barlow Condensed", 700, 34f, 0f, upper = false, fixed = false)
+        val subtitle = TypeToken("Inter", 400, 15f, 0f, upper = false, fixed = false)
+    }
 }

@@ -6,6 +6,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -13,24 +15,36 @@ import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.Executors
 
-data class OpenResult(val recording: Boolean, val autoEnded: String?)
+/** The open trip needs the driver's decision (iOS RecoverySheet). */
+sealed interface Recovery {
+    data class ForgotToEnd(val stopSeconds: Double) : Recovery
+    data object Interrupted : Recovery
+}
+
+data class OpenResult(val recording: Boolean, val recovery: Recovery?)
 data class RecordingInfo(val id: String, val startedAtMs: Long, val points: Int)
-data class TripRow(val id: String, val startedAtMs: Long, val status: String, val distance: Double, val places: List<String>)
+data class Overview(val careerDistance: Double, val trips: Int, val movingSeconds: Double)
+data class Road(val network: String, val ref: String, val name: String)
+
+data class TripRow(
+    val id: String, val startedAtMs: Long, val status: String, val distance: Double, val distanceExact: Double,
+    val movingSeconds: Double, val road: Road?, val placesLine: List<String>,
+)
+
+data class Career(val total: Int, val added: Int, val remaining: Int, val goalReached: Boolean, val before: Float, val after: Float)
+data class ProfilePoint(val distance: Double, val altitude: Double)
+data class ProfileTick(val value: Double, val unit: String, val isThousands: Boolean)
+data class Profile(
+    val series: List<List<ProfilePoint>>, val summit: ProfilePoint, val totalDistance: Double, val yMin: Double, val yMax: Double,
+    val xTicks: List<ProfileTick>, val yTicks: List<ProfileTick>, val distanceUnit: String, val altitudeUnit: String,
+)
+
 data class TripDetail(
-    val id: String,
-    val startedAtMs: Long,
-    val endedAtMs: Long?,
-    val status: String,
-    val distance: Double,
-    val movingSeconds: Double,
-    val gapCount: Int,
-    val places: List<String>,
-    val headerPlaces: List<String>,
-    val placesNoun: String,
-    val mainRoadName: String?,
-    val summitAltitude: Double?,
-    val altitudeUnit: String,
-    val scene: JSONObject?,
+    val id: String, val startedAtMs: Long, val endedAtMs: Long?, val status: String, val distance: Double, val distanceExact: Double,
+    val unit: String, val movingSeconds: Double, val gapCount: Int, val places: List<String>, val headerPlaces: List<String>,
+    val placesLine: List<String>, val placesNoun: String, val road: Road?, val summitAltitude: Double?, val summitName: String?,
+    val altitudeUnit: String, val scene: JSONObject?, val hasMap: Boolean, val hasRouteLine: Boolean, val career: Career,
+    val profile: Profile?,
 )
 
 /**
@@ -47,6 +61,14 @@ object CoreRepo {
 
     val ready: CompletableDeferred<OpenResult> get() = opened
 
+    /** Bumped whenever trips change, so screens reload (iOS reloads its rows the same way). */
+    private val changes = MutableStateFlow(0)
+    val tripsChanged: StateFlow<Int> = changes
+    fun notifyChanged() { changes.value++ }
+
+    /** The recovery decision still pending (shown as a sheet until answered). */
+    val recovery = MutableStateFlow<Recovery?>(null)
+
     fun open(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -54,7 +76,11 @@ object CoreRepo {
             try {
                 fun asset(name: String) = appContext.assets.open(name).use { it.readBytes() }
                 val json = JSONObject(String(Core.open(appContext.filesDir.path, asset("places.rpgeo"), asset("roads.rpgeo"), asset("areas.rppl"))))
-                opened.complete(OpenResult(json.optBoolean("recording"), json.optString("autoEnded").ifEmpty { null }))
+                val r = json.optJSONObject("recovery")?.let {
+                    if (it.getString("kind") == "forgotToEnd") Recovery.ForgotToEnd(it.getDouble("stopSeconds")) else Recovery.Interrupted
+                }
+                recovery.value = r
+                opened.complete(OpenResult(json.optBoolean("recording"), r))
             } catch (e: Throwable) {
                 Log.e(TAG, "Core.open failed", e)
                 opened.completeExceptionally(e)
@@ -67,18 +93,24 @@ object CoreRepo {
         block()
     }
 
-    // MARK: settings
+    // MARK: settings (iOS AppSettings)
+
+    private val prefs get() = appContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /** "km" or "mi": the saved choice, else the default for the phone's region (from the core). */
     suspend fun unit(): String {
-        val prefs = appContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
         prefs.getString("unit", null)?.let { return it }
         return call { String(Core.defaultUnit(Locale.getDefault().country)) }
     }
 
     fun setUnit(unit: String) {
-        appContext.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("unit", unit).apply()
+        prefs.edit().putString("unit", unit).apply()
+        notifyChanged()
     }
+
+    var didCompleteFirstLaunch: Boolean
+        get() = prefs.getBoolean("didCompleteFirstLaunch", false)
+        set(value) = prefs.edit().putBoolean("didCompleteFirstLaunch", value).apply()
 
     // MARK: recording
 
@@ -96,9 +128,24 @@ object CoreRepo {
 
     suspend fun flush() = call { Core.flush() }
 
-    suspend fun end(atMs: Long): String = call { JSONObject(String(Core.end(atMs))).getString("id") }
+    suspend fun end(atMs: Long): String = call { JSONObject(String(Core.end(atMs))).getString("id") }.also { notifyChanged() }
+
+    suspend fun endAtStop(): String = call { JSONObject(String(Core.endAtStop())).getString("id") }.also { recovery.value = null; notifyChanged() }
+
+    suspend fun endAtLastPoint(): String =
+        call { JSONObject(String(Core.endAtLastPoint())).getString("id") }.also { recovery.value = null; notifyChanged() }
+
+    fun keepRecording() { recovery.value = null }
 
     // MARK: trips
+
+    suspend fun overview(): Overview {
+        val unit = unit()
+        return call {
+            val o = JSONObject(String(Core.overview(unit)))
+            Overview(o.getDouble("careerDistance"), o.getInt("trips"), o.getDouble("movingSeconds"))
+        }
+    }
 
     suspend fun list(): List<TripRow> {
         val unit = unit()
@@ -106,7 +153,8 @@ object CoreRepo {
             val rows = JSONArray(String(Core.list(unit)))
             (0 until rows.length()).map { i ->
                 val r = rows.getJSONObject(i)
-                TripRow(r.getString("id"), r.getLong("startedAt"), r.getString("status"), r.getDouble("distance"), strings(r.getJSONArray("places")))
+                TripRow(r.getString("id").lowercase(), r.getLong("startedAt"), r.getString("status"), r.getDouble("distance"),
+                    r.getDouble("distanceExact"), r.getDouble("movingSeconds"), road(r), strings(r.getJSONArray("placesLine")))
             }
         }
     }
@@ -115,31 +163,48 @@ object CoreRepo {
         val unit = unit()
         return call {
             val d = JSONObject(String(Core.detail(id, unit, widthDp, heightDp, areaFormat)))
+            val c = d.getJSONObject("career")
             TripDetail(
-                id = d.getString("id"),
-                startedAtMs = d.getLong("startedAt"),
-                endedAtMs = if (d.isNull("endedAt") || !d.has("endedAt")) null else d.getLong("endedAt"),
-                status = d.getString("status"),
-                distance = d.getDouble("distance"),
-                movingSeconds = d.getDouble("movingSeconds"),
-                gapCount = d.getInt("gapCount"),
-                places = strings(d.getJSONArray("places")),
-                headerPlaces = strings(d.getJSONArray("headerPlaces")),
-                placesNoun = d.getString("placesNoun"),
-                mainRoadName = d.optString("mainRoadName").ifEmpty { null },
+                id = d.getString("id").lowercase(), startedAtMs = d.getLong("startedAt"),
+                endedAtMs = if (d.has("endedAt") && !d.isNull("endedAt")) d.getLong("endedAt") else null,
+                status = d.getString("status"), distance = d.getDouble("distance"), distanceExact = d.getDouble("distanceExact"),
+                unit = unit, movingSeconds = d.getDouble("movingSeconds"), gapCount = d.getInt("gapCount"),
+                places = strings(d.getJSONArray("places")), headerPlaces = strings(d.getJSONArray("headerPlaces")),
+                placesLine = strings(d.getJSONArray("placesLine")), placesNoun = d.getString("placesNoun"), road = road(d),
                 summitAltitude = if (d.has("summitAltitude") && !d.isNull("summitAltitude")) d.getDouble("summitAltitude") else null,
-                altitudeUnit = d.getString("altitudeUnit"),
-                scene = d.optJSONObject("scene"),
+                summitName = d.optString("summitName").ifEmpty { null }, altitudeUnit = d.getString("altitudeUnit"),
+                scene = d.optJSONObject("scene"), hasMap = d.getBoolean("hasMap"), hasRouteLine = d.getBoolean("hasRouteLine"),
+                career = Career(c.getInt("total"), c.getInt("added"), c.getInt("remaining"), c.getBoolean("goalReached"),
+                    c.getDouble("beforeFraction").toFloat(), c.getDouble("afterFraction").toFloat()),
+                profile = d.optJSONObject("profile")?.let(::profile),
             )
         }
     }
 
-    suspend fun delete(id: String) = call { Core.delete(id) }
+    suspend fun delete(id: String) = call { Core.delete(id) }.also { notifyChanged() }
 
     /** Imports a GPX or RoadPrint JSON file; returns the first new trip's ID, or null if it was already here. */
     suspend fun importFile(bytes: ByteArray, name: String): String? = call {
         val ids = JSONObject(String(Core.importFile(bytes, name))).getJSONArray("ids")
         if (ids.length() == 0) null else ids.getString(0)
+    }.also { notifyChanged() }
+
+    private fun road(o: JSONObject): Road? {
+        val r = o.optJSONObject("mainRoad") ?: return null
+        return Road(r.getString("network"), r.getString("ref"), o.optString("mainRoadName").ifEmpty { r.getString("ref") })
+    }
+
+    private fun profile(p: JSONObject): Profile {
+        fun point(o: JSONObject) = ProfilePoint(o.getDouble("distance"), o.getDouble("altitude"))
+        fun ticks(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it) }
+            .map { ProfileTick(it.getDouble("value"), it.getString("unit"), it.getBoolean("isThousands")) }
+        val series = p.getJSONArray("series")
+        return Profile(
+            series = (0 until series.length()).map { s -> series.getJSONArray(s).let { a -> (0 until a.length()).map { point(a.getJSONObject(it)) } } },
+            summit = point(p.getJSONObject("summit")), totalDistance = p.getDouble("totalDistance"),
+            yMin = p.getDouble("yMin"), yMax = p.getDouble("yMax"), xTicks = ticks(p.getJSONArray("xTicks")),
+            yTicks = ticks(p.getJSONArray("yTicks")), distanceUnit = p.getString("distanceUnit"), altitudeUnit = p.getString("altitudeUnit"),
+        )
     }
 
     private fun strings(array: JSONArray) = (0 until array.length()).map { array.getString(it) }

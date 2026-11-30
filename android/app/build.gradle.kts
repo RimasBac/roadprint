@@ -47,6 +47,36 @@ android {
     }
 }
 
+// The iOS fonts (App/Resources/Fonts) as Android font resources, copied at build time so the repo holds
+// one copy: Inter-400.ttf → res/font/inter_400.ttf, BarlowCondensed-700.ttf → barlowcondensed_700.ttf.
+val fontRes = layout.buildDirectory.dir("generated/fontRes")
+val copyFonts = tasks.register<Sync>("copyFonts") {
+    from("../../App/Resources/Fonts/Inter") { include("*.ttf"); into("font") }
+    from("../../App/Resources/Fonts/BarlowCondensed") { include("*.ttf"); into("font") }
+    // The iOS app icon (1024 px, rendered with its glow) as the launcher icon, and the BrandMark image.
+    from("../../App/Assets.xcassets/AppIcon.appiconset") { include("AppIcon.png"); into("mipmap-xxxhdpi") }
+    from("../../App/Assets.xcassets/BrandMark.imageset") { include("BrandMark.png"); into("drawable-nodpi") }
+    into(fontRes)
+    rename { name ->
+        when (name) {
+            "AppIcon.png" -> "ic_launcher.png"
+            "BrandMark.png" -> "brand_mark.png"
+            else -> name.lowercase().replace('-', '_')
+        }
+    }
+}
+android.sourceSets.getByName("main").res.srcDir(fontRes.get().asFile)
+
+// Design assets as on iOS: road-sign SVG templates and signs.json (assets/roadsigns/), the brand mark
+// (assets/brand/), straight from Design/.
+val signAssets = layout.buildDirectory.dir("generated/signAssets")
+val copyRoadSigns = tasks.register<Sync>("copyRoadSigns") {
+    from("../../Design/road-signs") { include("*.svg", "signs.json"); into("roadsigns") }
+    into(signAssets)
+}
+android.sourceSets.getByName("main").assets.srcDir(signAssets.get().asFile)
+tasks.named("preBuild") { dependsOn(copyFonts, copyRoadSigns) }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
     implementation(composeBom)
@@ -58,4 +88,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // Android reports altitude above the WGS84 ellipsoid; the core expects sea level (ADR 0007).
     implementation("androidx.core:core-location-altitude:1.0.1")
+    // Draws the road-sign SVG templates (Design/road-signs) exactly as iOS does; Apache 2.0, no transitive deps.
+    implementation("com.caverock:androidsvg-aar:1.4")
 }

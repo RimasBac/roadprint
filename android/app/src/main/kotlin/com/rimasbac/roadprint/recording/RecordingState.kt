@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 sealed interface Recording {
     data object Idle : Recording
     data object Starting : Recording
-    data class Active(val startedAtMs: Long) : Recording
+    /** `lastFixMs`: when the last fix the core kept arrived (iOS shows "Waiting for GPS" after 15 s without one). */
+    data class Active(val startedAtMs: Long, val lastFixMs: Long? = null) : Recording
     data object Ending : Recording
     data class Ended(val tripId: String) : Recording
     data class Failed(val message: String) : Recording

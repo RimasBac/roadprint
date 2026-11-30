@@ -15,18 +15,6 @@ done
 adb logcat -c
 
 shot() { sleep "$2"; adb exec-out screencap -p > "$out/$1.png"; echo "screenshot $1"; }
-
-adb shell am start -W -n "$pkg/$activity"
-shot 1-record 6
-adb shell am start -W --ez rp.importSample true -n "$pkg/$activity"
-shot 2-trip-detail 12
-adb shell am start -W --es rp.tab trips -n "$pkg/$activity"
-shot 3-trips 4
-adb shell am start -W --es rp.tab you -n "$pkg/$activity"
-shot 4-you 3
-
-# Record a short drive: tap Start Trip, feed GPS fixes about 110 m apart every 3 s (about 130 km/h),
-# tap End Trip, and check that the trips list grows from 1 to 2.
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   local b
@@ -39,7 +27,21 @@ count_trips() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -c -E 'text="[0-9.,]+ (km|mi)"' || true
 }
-adb shell am start -W --es rp.tab record -n "$pkg/$activity"
+
+adb shell am start -W -n "$pkg/$activity"
+shot 0-first-launch 6
+tap_text "Continue"
+shot 1-drive 3
+adb shell am start -W --ez rp.importSample true -n "$pkg/$activity"
+shot 2-trip-detail 12
+adb shell am start -W --es rp.tab alltrips -n "$pkg/$activity"
+shot 3-all-trips 4
+adb shell am start -W --es rp.tab you -n "$pkg/$activity"
+shot 4-you 3
+
+# Record a short drive: tap Start Trip, feed GPS fixes about 110 m apart every 3 s (about 130 km/h),
+# tap End Trip, and check that the trips list grows from 1 to 2.
+adb shell am start -W --es rp.tab drive -n "$pkg/$activity"
 sleep 3
 tap_text "Start Trip"
 sleep 3
@@ -51,7 +53,7 @@ done
 shot 5-recording 1
 tap_text "End Trip"
 shot 6-recorded-trip 10
-adb shell am start -W --es rp.tab trips -n "$pkg/$activity"
+adb shell am start -W --es rp.tab alltrips -n "$pkg/$activity"
 shot 7-trips-after-recording 4
 trips=$(count_trips)
 echo "trips listed after recording: $trips"

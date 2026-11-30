@@ -14,6 +14,9 @@ internal object Core {
     external fun start(): ByteArray
     external fun recording(): ByteArray
     external fun addFixes(fixes: ByteArray): Int
+    external fun endAtStop(): ByteArray
+    external fun endAtLastPoint(): ByteArray
+    external fun overview(unit: String): ByteArray
     external fun flush()
     external fun end(atMs: Long): ByteArray
     external fun list(unit: String): ByteArray

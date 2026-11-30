@@ -1,0 +1,220 @@
+package com.rimasbac.roadprint.ui
+
+import android.widget.Toast
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.caverock.androidsvg.SVG
+import com.rimasbac.roadprint.BuildConfig
+import com.rimasbac.roadprint.R
+import com.rimasbac.roadprint.core.CoreRepo
+import com.rimasbac.roadprint.core.Overview
+import com.rimasbac.roadprint.core.Recovery
+import com.rimasbac.roadprint.design.LabelStat
+import com.rimasbac.roadprint.design.LocalPalette
+import com.rimasbac.roadprint.design.PrimaryButton
+import com.rimasbac.roadprint.design.RPCard
+import com.rimasbac.roadprint.design.RowDivider
+import com.rimasbac.roadprint.design.SecondaryButton
+import com.rimasbac.roadprint.design.SectionTitle
+import com.rimasbac.roadprint.design.SettingsRow
+import com.rimasbac.roadprint.design.TokenText
+import com.rimasbac.roadprint.design.Tokens
+import kotlinx.coroutines.launch
+
+/** The RoadPrint mark: the iOS BrandMark image, clipped to radius 14 at 50 pt. */
+@Composable
+fun BrandMark(size: androidx.compose.ui.unit.Dp) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(R.drawable.brand_mark), contentDescription = null,
+        modifier = Modifier.size(size).clip(RoundedCornerShape(size * (14f / 50f))),
+    )
+}
+
+/** First launch (iOS FirstLaunchView). */
+@Composable
+fun FirstLaunchScreen(onContinue: () -> Unit) {
+    val p = LocalPalette.current
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 52.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
+            BrandMark(50.dp)
+            TokenText(stringResource(R.string.app_name).removeSuffix(" (dev)"), Tokens.Type.screenTitle)
+            TokenText(stringResource(R.string.first_launch_intro), Tokens.Type.body, p.textSecondary)
+        }
+        RPCard {
+            SectionTitle(stringResource(R.string.before_you_drive))
+            Spacer(Modifier.height(Tokens.Space.s.dp))
+            TokenText(stringResource(R.string.driving_rule), Tokens.Type.body)
+        }
+        TokenText(stringResource(R.string.first_launch_privacy), Tokens.Type.body, p.textSecondary)
+        PrimaryButton(stringResource(R.string.continue_button)) { onContinue() }
+    }
+}
+
+/** The recovery sheet (iOS RecoverySheet): can't be dismissed without a choice. */
+@Composable
+fun RecoverySheet(recovery: Recovery, onOpenTrip: (String) -> Unit) {
+    val p = LocalPalette.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(enabled = false) {}, contentAlignment = Alignment.BottomCenter) {
+        Column(
+            Modifier.fillMaxWidth().background(p.background, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp),
+        ) {
+            when (recovery) {
+                is Recovery.ForgotToEnd -> {
+                    TokenText(stringResource(R.string.recovery_forgot_title), Tokens.Type.screenTitle)
+                    TokenText(stringResource(R.string.recovery_forgot_message, Format.duration(recovery.stopSeconds)), Tokens.Type.body, p.textSecondary)
+                    Spacer(Modifier.height(Tokens.Space.l.dp))
+                    PrimaryButton(stringResource(R.string.recovery_end_at_stop), enabled = !busy) {
+                        busy = true
+                        scope.launch { runCatching { CoreRepo.endAtStop() }.onSuccess(onOpenTrip); busy = false }
+                    }
+                    SecondaryButton(stringResource(R.string.recovery_keep_recording), enabled = !busy) { CoreRepo.keepRecording() }
+                }
+                Recovery.Interrupted -> {
+                    TokenText(stringResource(R.string.recovery_interrupted_title), Tokens.Type.screenTitle)
+                    TokenText(stringResource(R.string.recovery_interrupted_message), Tokens.Type.body, p.textSecondary)
+                    Spacer(Modifier.height(Tokens.Space.l.dp))
+                    PrimaryButton(stringResource(R.string.recovery_continue), enabled = !busy) { CoreRepo.keepRecording() }
+                    SecondaryButton(stringResource(R.string.recovery_end_here), enabled = !busy) {
+                        busy = true
+                        scope.launch { runCatching { CoreRepo.endAtLastPoint() }.onSuccess(onOpenTrip); busy = false }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The You tab (iOS YouView). Pro, Your data and sync rows arrive with batches B3 and B6. */
+@Composable
+fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String) -> Unit) {
+    val context = LocalContext.current
+    val p = LocalPalette.current
+    val scope = rememberCoroutineScope()
+    val changed by CoreRepo.tripsChanged.collectAsState()
+    var overview by remember { mutableStateOf<Overview?>(null) }
+    var unit by remember { mutableStateOf("km") }
+    var unitMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(changed) { unit = CoreRepo.unit(); overview = runCatching { CoreRepo.overview() }.getOrNull() }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp),
+    ) {
+        TokenText(stringResource(R.string.you_title), Tokens.Type.screenTitle)
+        overview?.let { o ->
+            RPCard {
+                TokenText(stringResource(R.string.career_distance), Tokens.Type.statLabel, p.textSecondary)
+                TokenText(Format.distance(context, o.careerDistance, unit), Tokens.Type.statNumber)
+                Spacer(Modifier.height(Tokens.Space.m.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xxl.dp)) {
+                    LabelStat(stringResource(R.string.trips), Format.grouped(o.trips))
+                    LabelStat(stringResource(R.string.time_driving), Format.duration(o.movingSeconds))
+                }
+            }
+        }
+        Section(stringResource(R.string.trips)) {
+            SettingsRow(stringResource(R.string.all_trips), onClick = onAllTrips) {
+                TokenText(Format.grouped(overview?.trips ?: 0), Tokens.Type.body, p.textSecondary)
+                TokenText("  ›", Tokens.Type.statLabel, p.textSecondary)
+            }
+        }
+        Section(stringResource(R.string.settings)) {
+            Box {
+                SettingsRow(stringResource(R.string.units), onClick = { unitMenu = true }) {
+                    TokenText(stringResource(if (unit == "mi") R.string.units_miles else R.string.units_kilometres), Tokens.Type.body, p.textSecondary)
+                }
+                DropdownMenu(expanded = unitMenu, onDismissRequest = { unitMenu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.units_miles)) }, onClick = { unitMenu = false; CoreRepo.setUnit("mi") })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.units_kilometres)) }, onClick = { unitMenu = false; CoreRepo.setUnit("km") })
+                }
+            }
+            RowDivider()
+            val access = when {
+                hasFineLocation(context) -> R.string.location_on
+                hasAnyLocation(context) -> R.string.location_approximate
+                else -> R.string.location_not_asked
+            }
+            SettingsRow(stringResource(R.string.location_access), onClick = { openAppSettings(context) }) {
+                TokenText(stringResource(access), Tokens.Type.body, p.textSecondary)
+            }
+        }
+        Section(stringResource(R.string.about_privacy)) {
+            SettingsRow(stringResource(R.string.version)) {
+                TokenText("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", Tokens.Type.body, p.textSecondary)
+            }
+            RowDivider()
+            SettingsRow(stringResource(R.string.credits), onClick = onCredits) { TokenText("›", Tokens.Type.statLabel, p.textSecondary) }
+            if (BuildConfig.DEBUG && Samples.available(context)) {
+                RowDivider()
+                SettingsRow(stringResource(R.string.debug_add_sample), onClick = {
+                    scope.launch { Samples.add(context)?.let(onOpenTrip) ?: Toast.makeText(context, "Already here", Toast.LENGTH_SHORT).show() }
+                })
+            }
+            TokenText(stringResource(R.string.driving_rule), Tokens.Type.body, p.textSecondary, Modifier.padding(Tokens.Space.l.dp))
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
+        SectionTitle(title, Modifier.padding(horizontal = 4.dp))
+        RPCard(padding = 0.dp) { content() }
+    }
+}
+
+/** Credits (iOS CreditsView). Elevation and Photos credits arrive with the Terrain and Print cards. */
+@Composable
+fun CreditsScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        NavBar(stringResource(R.string.credits), onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp)) {
+            for ((title, text) in listOf(R.string.credits_map_data to R.string.credits_map_data_text, R.string.credits_fonts to R.string.credits_fonts_text)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
+                    SectionTitle(stringResource(title))
+                    TokenText(stringResource(text), Tokens.Type.body)
+                }
+            }
+        }
+    }
+}

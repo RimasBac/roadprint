@@ -103,7 +103,9 @@ class RecordingService : Service(), LocationListener {
     private suspend fun handle(command: Command) {
         when (command) {
             is Command.Fix -> try {
-                CoreRepo.addFixes(JSONArray().put(fix(command.location)))
+                val kept = CoreRepo.addFixes(JSONArray().put(fix(command.location)))
+                val state = RecordingState.flow.value
+                if (kept > 0 && state is Recording.Active) RecordingState.set(state.copy(lastFixMs = System.currentTimeMillis()))
             } catch (e: Throwable) {
                 Log.w(TAG, "Fix not recorded", e)
             }

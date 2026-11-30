@@ -1,90 +1,155 @@
 package com.rimasbac.roadprint.ui
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.rimasbac.roadprint.BuildConfig
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
+import com.rimasbac.roadprint.design.LocalPalette
+import com.rimasbac.roadprint.design.TokenText
 import com.rimasbac.roadprint.design.Tokens
 import com.rimasbac.roadprint.recording.Recording
 import com.rimasbac.roadprint.recording.RecordingService
 import com.rimasbac.roadprint.recording.RecordingState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
-    private enum class Tab { Record, Trips, You }
+/** iOS AppRoute. */
+sealed interface Route {
+    data object AllTrips : Route
+    data class Trip(val id: String) : Route
+    data object Credits : Route
+}
 
-    /** Debug only (CI smoke test): `--ez rp.importSample true` opens the sample trip, `--es rp.tab trips`. */
+class MainActivity : ComponentActivity() {
+    private enum class Tab { Drive, You }
+
+    /** Debug only (CI smoke test): `--ez rp.importSample true`, `--es rp.tab drive|you|alltrips`. */
     private val debugOpen = mutableStateOf<String?>(null)
     private val debugTab = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         handleDebug(intent)
         setContent {
             RoadPrintTheme {
-                var tab by rememberSaveable { mutableStateOf(Tab.Record) }
-                var openTrip by rememberSaveable { mutableStateOf<String?>(null) }
-                var refresh by rememberSaveable { mutableIntStateOf(0) }
-                val requestedTab by debugTab
-                val requestedTrip by debugOpen
-                LaunchedEffect(requestedTab) { requestedTab?.let { t -> tab = Tab.entries.first { it.name.equals(t, true) }; openTrip = null } }
-                LaunchedEffect(requestedTrip) { requestedTrip?.let { openTrip = it; refresh++ } }
-
-                BackHandler(enabled = openTrip != null) { openTrip = null }
-                Scaffold(
-                    containerColor = Tokens.Night.background,
-                    bottomBar = {
-                        if (openTrip == null) NavigationBar(containerColor = Tokens.Night.card) {
-                            for (t in Tab.entries) {
-                                NavigationBarItem(
-                                    selected = tab == t,
-                                    onClick = { tab = t; if (t == Tab.Trips) refresh++ },
-                                    icon = {},
-                                    label = { Text(stringResource(when (t) { Tab.Record -> R.string.tab_record; Tab.Trips -> R.string.tab_trips; Tab.You -> R.string.tab_you })) },
-                                )
-                            }
-                        }
-                    },
-                ) { padding ->
-                    Box(Modifier.fillMaxSize().background(Tokens.Night.background).padding(padding).safeDrawingPadding()) {
-                        val trip = openTrip
-                        when {
-                            trip != null -> TripDetailScreen(trip, onBack = { openTrip = null }, onDeleted = { openTrip = null; refresh++ })
-                            tab == Tab.Record -> RecordScreen(onTripEnded = { openTrip = it; refresh++ })
-                            tab == Tab.Trips -> TripsScreen(refresh, onOpen = { openTrip = it })
-                            else -> YouScreen(onSampleAdded = { openTrip = it; refresh++ })
-                        }
+                val p = LocalPalette.current
+                var firstLaunchDone by remember { mutableStateOf(CoreRepo.didCompleteFirstLaunch) }
+                Box(Modifier.fillMaxSize().background(p.background).safeDrawingPadding()) {
+                    if (!firstLaunchDone) {
+                        FirstLaunchScreen { CoreRepo.didCompleteFirstLaunch = true; firstLaunchDone = true }
+                    } else {
+                        Shell()
                     }
                 }
             }
         }
         resumeRecordingIfNeeded()
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Shell() {
+        val p = LocalPalette.current
+        var ready by remember { mutableStateOf(CoreRepo.ready.isCompleted) }
+        var showLoading by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            launch { delay(300); showLoading = true }
+            runCatching { CoreRepo.ready.await() }
+            ready = true
+        }
+        if (!ready) {
+            if (showLoading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                TokenText(stringResource(R.string.loading_trips), Tokens.Type.body)
+            }
+            return
+        }
+
+        var tab by remember { mutableStateOf(Tab.Drive) }
+        var summaryTrip by remember { mutableStateOf<String?>(null) }
+        val stacks = remember { mapOf(Tab.Drive to mutableStateListOf<Route>(), Tab.You to mutableStateListOf()) }
+        val stack = stacks.getValue(tab)
+        val recording by RecordingState.flow.collectAsState()
+        val recovery by CoreRepo.recovery.collectAsState()
+
+        val requestedTab by debugTab
+        val requestedTrip by debugOpen
+        LaunchedEffect(requestedTab) {
+            if (requestedTab != null) summaryTrip = null
+            when (requestedTab?.lowercase()) {
+                "drive" -> { tab = Tab.Drive; stacks.getValue(Tab.Drive).clear() }
+                "you" -> { tab = Tab.You; stacks.getValue(Tab.You).clear() }
+                "alltrips" -> { tab = Tab.Drive; stacks.getValue(Tab.Drive).apply { clear(); add(Route.AllTrips) } }
+            }
+        }
+        LaunchedEffect(requestedTrip) { requestedTrip?.let { tab = Tab.Drive; stacks.getValue(Tab.Drive).apply { clear(); add(Route.Trip(it)) } } }
+        LaunchedEffect(recording) {
+            val r = recording
+            if (r is Recording.Ended) { RecordingState.acknowledge(); summaryTrip = r.tripId }
+        }
+        fun openTrip(id: String) { tab = Tab.Drive; stacks.getValue(Tab.Drive).apply { clear(); add(Route.Trip(id)) } }
+
+        BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
+        val hideTabs = recording is Recording.Active || recording == Recording.Starting || recording == Recording.Ending
+
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                when (val top = stack.lastOrNull()) {
+                    null -> when (tab) {
+                        Tab.Drive -> DriveScreen(onOpenTrip = { stack.add(Route.Trip(it)) }, onAllTrips = { stack.add(Route.AllTrips) })
+                        Tab.You -> YouScreen(onAllTrips = { stack.add(Route.AllTrips) }, onCredits = { stack.add(Route.Credits) }, onOpenTrip = ::openTrip)
+                    }
+                    Route.AllTrips -> AllTripsScreen(onOpenTrip = { stack.add(Route.Trip(it)) }, onBack = { stack.removeAt(stack.lastIndex) })
+                    is Route.Trip -> TripDetailScreen(top.id, summary = false, onClose = { stack.removeAt(stack.lastIndex) },
+                        onDeleted = { stack.removeAt(stack.lastIndex) })
+                    Route.Credits -> CreditsScreen(onBack = { stack.removeAt(stack.lastIndex) })
+                }
+            }
+            if (!hideTabs) {
+                NavigationBar(containerColor = p.card) {
+                    for (t in Tab.entries) {
+                        NavigationBarItem(
+                            selected = tab == t,
+                            onClick = { if (tab == t) stacks.getValue(t).clear(); tab = t },
+                            icon = {},
+                            label = { Text(stringResource(if (t == Tab.Drive) R.string.tab_drive else R.string.tab_you)) },
+                            colors = NavigationBarItemDefaults.colors(selectedTextColor = p.accentText, unselectedTextColor = p.textSecondary,
+                                indicatorColor = p.land),
+                        )
+                    }
+                }
+            }
+        }
+        summaryTrip?.let { id ->
+            Box(Modifier.fillMaxSize().background(p.background)) {
+                TripDetailScreen(id, summary = true, onClose = { summaryTrip = null }, onDeleted = { summaryTrip = null })
+            }
+        }
+        recovery?.let { RecoverySheet(it, onOpenTrip = ::openTrip) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -93,24 +158,29 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * A trip still recording after the app was closed: restart the service from here (the app is visible,
-     * so while-in-use location applies). The core already ended a trip that stopped long ago.
+     * A trip still recording after the app was closed: restart the service from here (the app is visible, so
+     * while-in-use location applies), as iOS resumes capture at launch. The recovery sheet decides the rest.
      */
     private fun resumeRecordingIfNeeded() {
         lifecycleScope.launch {
             val opened = runCatching { CoreRepo.ready.await() }.getOrNull() ?: return@launch
-            opened.autoEnded?.let { Toast.makeText(this@MainActivity, R.string.auto_ended, Toast.LENGTH_LONG).show() }
-            val fine = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-            if (opened.recording && fine && RecordingState.flow.value == Recording.Idle) {
+            if (opened.recording && hasFineLocation(this@MainActivity) && RecordingState.flow.value == Recording.Idle) {
                 RecordingService.send(this@MainActivity, RecordingService.ACTION_RESUME)
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // iOS flushes the store when the app goes to the background.
+        lifecycleScope.launch { runCatching { CoreRepo.flush() } }
     }
 
     private fun handleDebug(intent: Intent?) {
         if (!BuildConfig.DEBUG || intent == null) return
         intent.getStringExtra("rp.tab")?.let { debugTab.value = it }
         if (intent.getBooleanExtra("rp.importSample", false) && Samples.available(this)) {
+            CoreRepo.didCompleteFirstLaunch = true
             lifecycleScope.launch { runCatching { Samples.add(this@MainActivity) }.getOrNull()?.let { debugOpen.value = it } }
         }
     }

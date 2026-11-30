@@ -84,3 +84,20 @@ private func processedI80() throws -> Trip {
     let row = TripDisplay.row(trip, unit: .kilometers)
     #expect(row.distance > 0)
 }
+
+@Test func rowAndDetailCarryParityValues() throws {
+    let trip = try processedI80()
+    let row = TripDisplay.row(trip, unit: .miles)
+    #expect(abs(row.distanceExact - trip.summary!.distanceMeters / 1609.344) < 1e-9)
+    #expect(row.mainRoadName == "I-80")
+    #expect(row.placesLine == ["Utah", "Nevada", "California"])
+    #expect(row.movingSeconds == trip.summary!.movingTimeSeconds)
+    let detail = TripDisplay.detail(trip, unit: .miles, places: nil, otherTripsMeters: 1_609_344, size: (390, 460))
+    #expect(detail.hasMap && detail.hasRouteLine)
+    #expect(detail.career.total == Int(DistanceUnit.miles.displayValue(meters: 1_609_344 + trip.summary!.distanceMeters)))
+    #expect(detail.career.added == Int(DistanceUnit.miles.displayValue(meters: trip.summary!.distanceMeters)))
+    #expect(!detail.career.goalReached && detail.career.afterFraction > detail.career.beforeFraction)
+    let profile = try #require(detail.profile)
+    #expect(profile.distanceUnit == .mile && profile.altitudeUnit == .foot)
+    #expect(!profile.series.isEmpty && !profile.xTicks.isEmpty && !profile.yTicks.isEmpty)
+}

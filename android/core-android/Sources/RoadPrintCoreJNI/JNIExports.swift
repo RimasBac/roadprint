@@ -69,6 +69,21 @@ public func coreAddFixes(_ env: Env, _ thiz: jobject?, _ fixes: jbyteArray?) -> 
     do { return jint(try core.addFixes(data(env, fixes))) } catch { fail(env, error); return 0 }
 }
 
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_endAtStop")
+public func coreEndAtStop(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
+    bytes(env) { try core.endAtStop() }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_endAtLastPoint")
+public func coreEndAtLastPoint(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
+    bytes(env) { try core.endAtLastPoint() }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_overview")
+public func coreOverview(_ env: Env, _ thiz: jobject?, _ unit: jstring?) -> jbyteArray? {
+    bytes(env) { try core.overview(unit: string(env, unit)) }
+}
+
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_flush")
 public func coreFlush(_ env: Env, _ thiz: jobject?) {
     do { try core.flush() } catch { fail(env, error) }

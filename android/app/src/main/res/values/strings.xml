@@ -1,56 +1,124 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android app 0.1 strings (English). Wording follows docs/design/SCREENS.md and the iOS String Catalog
-     where a screen exists on both; generating these from Localizable.xcstrings comes later. -->
+<!-- English strings, copied from the iOS app (docs/android/PARITY_SPEC.md). Android wording replaces
+     iPhone-specific text ("this iPhone" → "this phone", "iOS stopped the app" → "Android stopped the app"). -->
 <resources>
     <string name="app_name">RoadPrint</string>
 
-    <string name="tab_record">Record</string>
-    <string name="tab_trips">Trips</string>
+    <!-- Tabs -->
+    <string name="tab_drive">Drive</string>
+    <string name="tab_map">Map</string>
     <string name="tab_you">You</string>
 
+    <!-- First launch -->
+    <string name="first_launch_intro">Record your drives and build a map of the roads you’ve travelled.</string>
+    <string name="before_you_drive">Before you drive</string>
+    <string name="driving_rule">Start before rolling. End after parking. Never use your phone while driving.</string>
+    <string name="first_launch_privacy">RoadPrint records your route only between Start Trip and End Trip. Your trips stay on this phone.</string>
+    <string name="continue_button">Continue</string>
+    <string name="loading_trips">Loading trips…</string>
+
+    <!-- Drive -->
+    <string name="drive_title">Drive</string>
     <string name="start_trip">Start Trip</string>
     <string name="end_trip">End Trip</string>
-    <string name="recording_hint">Recording · tap End when parked</string>
-    <string name="recording_elapsed">Recording for %1$s</string>
-    <string name="driving_rule">Start before rolling. End after parking. Never use your phone while driving.</string>
-    <string name="starting">Starting…</string>
-    <string name="ending">Saving your trip…</string>
-    <string name="location_denied">RoadPrint needs your location to record a trip. Allow it in Settings.</string>
-    <string name="precise_needed">Turn on precise location for RoadPrint: approximate location can\'t draw your route.</string>
+    <string name="location_off_idle">Location is off. Allow location in Settings to record a trip.</string>
+    <string name="gps_connects">GPS connects after you start.</string>
+    <string name="last_trip">Last trip</string>
+    <string name="no_trips_yet">No trips yet. Tap Start Trip before you roll.</string>
+    <string name="career_line">Career · %1$s</string>
+    <string name="all_trips">All trips</string>
+    <string name="recording_hint">Recording · tap End when parked.</string>
+    <string name="location_off_recording">Location is off. Your trip is still open. Enable location in Settings when parked.</string>
+    <string name="waiting_for_gps">Waiting for GPS. Recording will continue when a signal is available.</string>
+    <string name="finishing_trip">Finishing your trip…</string>
+    <string name="alert_location_off_title">Location is off for RoadPrint</string>
+    <string name="alert_location_off_message">Allow location in Settings to record your next trip.</string>
+    <string name="alert_precise_off_title">Precise location is off</string>
+    <string name="alert_precise_off_message">Turn on Precise Location for a more accurate route, or start with approximate location.</string>
     <string name="open_settings">Open Settings</string>
-    <string name="auto_ended">Your last trip was ended at its long stop.</string>
-    <string name="error_generic">Something went wrong: %1$s</string>
+    <string name="not_now">Not now</string>
+    <string name="start_anyway">Start anyway</string>
+    <string name="something_went_wrong">Something went wrong</string>
+    <string name="ok">OK</string>
 
+    <!-- Recovery -->
+    <string name="recovery_forgot_title">Forgot to end?</string>
+    <string name="recovery_forgot_message">This trip includes a %1$s stop. End it there?</string>
+    <string name="recovery_end_at_stop">End at the stop</string>
+    <string name="recovery_keep_recording">Keep recording</string>
+    <string name="recovery_interrupted_title">Recording was interrupted</string>
+    <string name="recovery_interrupted_message">This trip was only partly recorded: Android stopped the app while you were driving. Continue it, or end it here. The gap will be drawn dotted.</string>
+    <string name="recovery_continue">Continue trip</string>
+    <string name="recovery_end_here">End trip here</string>
+
+    <!-- Trip detail / summary -->
+    <string name="trip_complete">Trip complete</string>
+    <string name="close">Close</string>
+    <string name="done">Done</string>
+    <string name="loading_trip">Loading trip…</string>
+    <string name="trip_missing">This trip is no longer on this phone.</string>
+    <string name="trip_failed">We couldn\'t finish this trip. Your recording is saved.</string>
+    <string name="try_again">Try again</string>
+    <string name="short_trip_note">This trip was too short to draw as a route. RoadPrint hides the start and end of every trip, so only the area is shown.</string>
+    <string name="partial_note">Partially recorded. Part of this trip is missing because recording was interrupted.</string>
+    <string name="hours_moving">hours moving</string>
+    <string name="mile">mile</string>
+    <string name="miles">miles</string>
+    <string name="kilometer">kilometer</string>
+    <string name="kilometers">kilometers</string>
+    <string name="state">state</string>
+    <string name="states">states</string>
+    <string name="province">province</string>
+    <string name="provinces">provinces</string>
+    <string name="country">country</string>
+    <string name="countries">countries</string>
+    <string name="region">region</string>
+    <string name="regions">regions</string>
+    <string name="career_label">Career: </string>
+    <string name="career_added"> (+%1$s)</string>
+    <string name="million_reached">Million reached</string>
+    <string name="to_go">%1$s to go</string>
+    <string name="unit_mi">mi</string>
+    <string name="unit_km">km</string>
+    <string name="unit_ft">ft</string>
+    <string name="unit_m">m</string>
+    <string name="elevation">Elevation</string>
+    <string name="highest_point">Highest point</string>
+    <string name="highest_point_line">Highest point · %1$s · %2$s %3$s</string>
+    <string name="more">More</string>
+    <string name="delete_trip">Delete trip</string>
+    <string name="delete_trip_title">Delete this trip?</string>
+    <string name="delete_trip_message">It will be removed from this phone. This can\'t be undone.</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="area_label">%s area</string>
+    <string name="route_map">Route map</string>
+
+    <!-- Recording notification -->
     <string name="notification_channel">Trip recording</string>
     <string name="notification_title">Recording</string>
     <string name="notification_text">Tap End when parked</string>
 
-    <string name="trips_empty">No trips yet. Tap Start Trip before your next drive.</string>
-    <string name="unit_km">km</string>
-    <string name="unit_mi">mi</string>
-    <string name="unit_m">m</string>
-    <string name="unit_ft">ft</string>
-    <string name="distance_value">%1$s %2$s</string>
-
-    <string name="detail_distance">Distance</string>
-    <string name="detail_moving">Moving time</string>
-    <string name="detail_summit">Highest point</string>
-    <string name="detail_main_road">Main road</string>
-    <string name="detail_partial">Partially recorded: the dotted part has no GPS.</string>
-    <string name="detail_delete">Delete trip</string>
-    <string name="detail_delete_confirm">Delete this trip? This can\'t be undone.</string>
-    <string name="cancel">Cancel</string>
-    <string name="delete">Delete</string>
-    <string name="back">Back</string>
-    <string name="area_label">%s area</string>
-    <string name="noun_states">States</string>
-    <string name="noun_provinces">Provinces</string>
-    <string name="noun_countries">Countries</string>
-    <string name="noun_regions">Regions</string>
-
-    <string name="you_units">Distance unit</string>
-    <string name="you_credits">Map data: Natural Earth (public domain).</string>
-    <string name="you_version">Version %1$s</string>
-    <string name="you_add_sample">Add sample trip (debug)</string>
-    <string name="you_sample_added">Sample trip added.</string>
+    <!-- You -->
+    <string name="you_title">You</string>
+    <string name="career_distance">Career distance</string>
+    <string name="trips">Trips</string>
+    <string name="time_driving">Time driving</string>
+    <string name="settings">Settings</string>
+    <string name="units">Units</string>
+    <string name="units_miles">Miles</string>
+    <string name="units_kilometres">Kilometres</string>
+    <string name="location_access">Location access</string>
+    <string name="location_on">On</string>
+    <string name="location_approximate">Approximate</string>
+    <string name="location_off">Off</string>
+    <string name="location_not_asked">Not asked yet</string>
+    <string name="about_privacy">About and privacy</string>
+    <string name="version">Version</string>
+    <string name="credits">Credits</string>
+    <string name="credits_map_data">Map data</string>
+    <string name="credits_map_data_text">Made with Natural Earth. Free vector and raster map data at naturalearthdata.com. Natural Earth I land cover raster for the Terrain card.</string>
+    <string name="credits_fonts">Fonts</string>
+    <string name="credits_fonts_text">Inter by the Inter Project Authors and Barlow Condensed by Jeremy Tribby, under the SIL Open Font License 1.1.</string>
+    <string name="debug_add_sample">Add sample trip (debug)</string>
 </resources>

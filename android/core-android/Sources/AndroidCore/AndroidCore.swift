@@ -42,10 +42,10 @@ public final class AndroidCore: @unchecked Sendable {
 
     // MARK: - lifecycle
 
-    /// Loads the bundled data and opens `<directory>/trips`. A trip still recording is resumed, unless
-    /// it ends in a long stop (the driver forgot to tap End): then it is ended at the stop, as the iOS
-    /// "End it there?" prompt would, without asking (no prompt in 0.1). Ended trips that still have raw
-    /// points are processed. → `{"recording": Bool, "autoEnded": id?}`.
+    /// Loads the bundled data and opens `<directory>/trips`, resumes a trip still recording, and processes
+    /// ended trips that still have raw points. If the open trip needs the driver's decision (iOS recovery
+    /// sheet), says which: → `{"recording": Bool, "recovery": {"kind": "forgotToEnd", "stopSeconds": n}
+    /// | {"kind": "interrupted"}?}`. Answer with `endAtStop()`, `endAtLastPoint()`, or keep recording.
     public func open(directory: String, places: Data, roads: Data, areas: Data) throws -> Data {
         let placeIndex = try PlaceIndex(data: places)
         let processor = TripProcessor(placeIndex: placeIndex, roadIndex: try RoadIndex(data: roads))
@@ -54,13 +54,12 @@ public final class AndroidCore: @unchecked Sendable {
         let recorder = TripRecorder(store: store, clock: clock)
         let now = clock()
 
-        var autoEnded: String?
+        var recovery: [String: Any]?
         if let active = try blocking({ try await recorder.resumeIfNeeded() }) {
-            let analyzer = TripAnalyzer()
-            if case .forgotToEnd = analyzer.unfinishedTripAction(points: active.points, now: now),
-               let stop = analyzer.unfinishedStop(points: active.points, now: now) {
-                let ended = try blocking { try await recorder.endAtStop(stop) }
-                autoEnded = ended.id.uuidString.lowercased()
+            switch TripAnalyzer().unfinishedTripAction(points: active.points, now: now) {
+            case .forgotToEnd(_, let duration): recovery = ["kind": "forgotToEnd", "stopSeconds": duration]
+            case .interrupted: recovery = ["kind": "interrupted"]
+            case .none: break
             }
         }
         for trip in try blocking({ try await store.allTrips() }) where trip.needsProcessing {
@@ -73,8 +72,49 @@ public final class AndroidCore: @unchecked Sendable {
                           sessionStartedAt: recording ? now : nil)
         }
         var out: [String: Any] = ["recording": recording]
-        if let autoEnded { out["autoEnded"] = autoEnded }
+        if let recovery { out["recovery"] = recovery }
         return try JSONSerialization.data(withJSONObject: out)
+    }
+
+    /// Recovery "End at the stop": cuts the open trip at its long stop, processes it. → `{"id"}`.
+    public func endAtStop() throws -> Data {
+        let s = try current()
+        guard let active = try blocking({ try await s.store.activeTrip() }),
+              let stop = TripAnalyzer().unfinishedStop(points: active.points, now: clock()) else {
+            throw AndroidCoreError.badInput("no long stop to end at")
+        }
+        let ended = try blocking { try await s.recorder.endAtStop(stop) }
+        return try finish(ended, in: s)
+    }
+
+    /// Recovery "End trip here": ends the open trip at its last point (partial if a gap remains). → `{"id"}`.
+    public func endAtLastPoint() throws -> Data {
+        let s = try current()
+        guard let active = try blocking({ try await s.store.activeTrip() }) else { throw AndroidCoreError.badInput("nothing recording") }
+        let at = active.points.last?.timestamp ?? clock()
+        let ended = try blocking { try await s.recorder.end(at: at) }
+        return try finish(ended, in: s)
+    }
+
+    private func finish(_ ended: Trip, in s: State) throws -> Data {
+        lock.withLock { state?.sessionStartedAt = nil }
+        if ended.needsProcessing {
+            let processed = s.processor.process(ended)
+            try blocking { try await s.store.save(processed) }
+        }
+        return try object(["id": ended.id.uuidString.lowercased()])
+    }
+
+    /// Career and totals for Drive and You: `{"careerDistance", "trips", "movingSeconds"}`, the distance
+    /// unrounded in `unit`.
+    public func overview(unit: String) throws -> Data {
+        let s = try current()
+        let u = try Self.unit(unit)
+        let trips = try blocking { try await s.store.allTrips() }.filter { $0.status != .recording }
+        let stats = trips.map { TripDisplay.stats($0) }
+        return try object(["careerDistance": u.convert(meters: stats.reduce(0) { $0 + $1.distanceMeters }),
+                           "trips": trips.count,
+                           "movingSeconds": stats.reduce(0) { $0 + $1.movingTimeSeconds }])
     }
 
     // MARK: - recording
@@ -127,12 +167,7 @@ public final class AndroidCore: @unchecked Sendable {
     public func end(atMs: Int64) throws -> Data {
         let s = try current()
         let ended = try blocking { try await s.recorder.end(at: Date(timeIntervalSince1970: Double(atMs) / 1000)) }
-        lock.withLock { state?.sessionStartedAt = nil }
-        if ended.needsProcessing {
-            let processed = s.processor.process(ended)
-            try blocking { try await s.store.save(processed) }
-        }
-        return try object(["id": ended.id.uuidString.lowercased()])
+        return try finish(ended, in: s)
     }
 
     // MARK: - trips
@@ -152,9 +187,12 @@ public final class AndroidCore: @unchecked Sendable {
     public func detail(id: String, unit: String, width: Double, height: Double, areaFormat: String = "%s") throws -> Data {
         let s = try current()
         let trip = try find(id, in: s)
+        let others = try blocking { try await s.store.allTrips() }
+            .filter { $0.id != trip.id && $0.status != .recording }
+            .reduce(0.0) { $0 + TripDisplay.stats($1).distanceMeters }
         let display = TripDisplay.detail(trip, unit: try Self.unit(unit), places: s.places, areas: s.areas,
                                          areaLabel: { areaFormat.replacingOccurrences(of: "%s", with: $0) },
-                                         size: (width, height))
+                                         otherTripsMeters: others, size: (width, height))
         return try Self.encoder.encode(display)
     }
 

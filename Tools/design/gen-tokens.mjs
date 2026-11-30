@@ -171,6 +171,23 @@ export function generateKotlin(tokens) {
     for (const [path] of entries) lines.push(`        const val ${path.split('.').at(-1)} = ${value(path)}f`);
     lines.push('    }');
   }
+  lines.push('    object Opacity {');
+  for (const [path] of group('opacity')) lines.push(`        const val ${path.split('.').at(-1)} = ${value(path)}f`);
+  lines.push('    }');
+  for (const [theme, objectName] of [['night', 'DrawNight'], ['day', 'DrawDay']]) {
+    lines.push(`    /** theme.draw values (RPTheme.Draw on iOS). */`, `    object ${objectName} {`);
+    for (const [path, token] of group('theme.draw')) {
+      const v = value(path)[theme];
+      lines.push(`        const val ${path.split('.').at(-1)} = ${token.type === 'boolean' ? v : `${v}f`}`);
+    }
+    lines.push('    }');
+  }
+  lines.push('    /** Text styles (RPType on iOS). Sizes in sp, tracking in points as on iOS. */', '    object Type {');
+  for (const [path] of group('type')) {
+    const t = value(path);
+    lines.push(`        val ${path.split('.').at(-1)} = TypeToken(${JSON.stringify(t.family)}, ${t.weight}, ${t.size}f, ${t.tracking}f, upper = ${t.case === 'upper'}, fixed = ${t.relativeTo === 'fixed'})`);
+  }
+  lines.push('    }');
   lines.push('}', '');
   return lines.join('\n');
 }
