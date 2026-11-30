@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { generate, sourceURL, outputURL, assetOutputs } from './gen-tokens.mjs';
+import { generate, generateKotlin, sourceURL, outputURL, kotlinOutputURL, assetOutputs } from './gen-tokens.mjs';
 const source = () => JSON.parse(readFileSync(sourceURL, 'utf8'));
 const render = t => generate(t, () => {});
 test('committed output is current, deterministic, and independent of source key order', () => {
   const t=source(), output=render(t);
   assert.equal(output, readFileSync(outputURL,'utf8'));
   for (const [url, content] of assetOutputs(t)) assert.equal(content, readFileSync(url, 'utf8'));
+  assert.equal(generateKotlin(t), readFileSync(kotlinOutputURL, 'utf8'));
   assert.equal(output,render(t));
   const reverse = v => Array.isArray(v) ? v.map(reverse) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).reverse().map(([k,x])=>[k,reverse(x)])) : v;
   assert.equal(output,render(reverse(t)));

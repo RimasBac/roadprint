@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+# Built by CI from android/core-android (libRoadPrintCoreJNI.so and the libraries it needs).
+app/src/main/jniLibs/
+# The debug-only sample trip, copied by CI from RoadPrintCore/Tests/RoadPrintCoreTests/Fixtures.
+app/src/debug/sampleAssets/

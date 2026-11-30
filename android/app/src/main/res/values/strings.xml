@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android app 0.1 strings (English). Wording follows docs/design/SCREENS.md and the iOS String Catalog
+     where a screen exists on both; generating these from Localizable.xcstrings comes later. -->
+<resources>
+    <string name="app_name">RoadPrint</string>
+
+    <string name="tab_record">Record</string>
+    <string name="tab_trips">Trips</string>
+    <string name="tab_you">You</string>
+
+    <string name="start_trip">Start Trip</string>
+    <string name="end_trip">End Trip</string>
+    <string name="recording_hint">Recording · tap End when parked</string>
+    <string name="recording_elapsed">Recording for %1$s</string>
+    <string name="driving_rule">Start before rolling. End after parking. Never use your phone while driving.</string>
+    <string name="starting">Starting…</string>
+    <string name="ending">Saving your trip…</string>
+    <string name="location_denied">RoadPrint needs your location to record a trip. Allow it in Settings.</string>
+    <string name="precise_needed">Turn on precise location for RoadPrint: approximate location can\'t draw your route.</string>
+    <string name="open_settings">Open Settings</string>
+    <string name="auto_ended">Your last trip was ended at its long stop.</string>
+    <string name="error_generic">Something went wrong: %1$s</string>
+
+    <string name="notification_channel">Trip recording</string>
+    <string name="notification_title">Recording</string>
+    <string name="notification_text">Tap End when parked</string>
+
+    <string name="trips_empty">No trips yet. Tap Start Trip before your next drive.</string>
+    <string name="unit_km">km</string>
+    <string name="unit_mi">mi</string>
+    <string name="unit_m">m</string>
+    <string name="unit_ft">ft</string>
+    <string name="distance_value">%1$s %2$s</string>
+
+    <string name="detail_distance">Distance</string>
+    <string name="detail_moving">Moving time</string>
+    <string name="detail_summit">Highest point</string>
+    <string name="detail_main_road">Main road</string>
+    <string name="detail_partial">Partially recorded: the dotted part has no GPS.</string>
+    <string name="detail_delete">Delete trip</string>
+    <string name="detail_delete_confirm">Delete this trip? This can\'t be undone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="back">Back</string>
+    <string name="area_label">%s area</string>
+    <string name="noun_states">States</string>
+    <string name="noun_provinces">Provinces</string>
+    <string name="noun_countries">Countries</string>
+    <string name="noun_regions">Regions</string>
+
+    <string name="you_units">Distance unit</string>
+    <string name="you_credits">Map data: Natural Earth (public domain).</string>
+    <string name="you_version">Version %1$s</string>
+    <string name="you_add_sample">Add sample trip (debug)</string>
+    <string name="you_sample_added">Sample trip added.</string>
+</resources>

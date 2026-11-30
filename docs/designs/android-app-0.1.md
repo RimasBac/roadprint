@@ -1,6 +1,6 @@
 # Android app 0.1: record a trip and see it
 
-- Date: 2026-11-30. Status: draft for review.
+- Date: 2026-11-30. Status: revision 2, after a Goldfish review (zoom-out and codebase details, [reviews/android-app-0.1/](reviews/android-app-0.1/)). **Revision 2 below overrides the plan where they differ.**
 - Owner: the board, implemented in a local session (as in Phase 0).
 - Builds on: [ADR 0007](../adr/0007-android-port.md) (shared Swift core); [the Phase 0 spike](android-phase0-spike.md), whose CI results all passed ([SPIKE_REPORT](../android/SPIKE_REPORT.md)), with the phone run still pending; and [PLAN.md](../android/PLAN.md) Phases 1–2.
 - Decision: the board asked to keep porting and get an installable APK. This document narrows Phases 1–2 to the smallest app worth installing.
@@ -212,3 +212,54 @@ AGP 9.4.0; Gradle 9.6.0; JDK 17; Kotlin Gradle plugin and Compose compiler plugi
 | `native` | `libRoadPrintCore.so` for both ABIs, all needed libraries found |
 | `apk` | the APK builds; the emulator shows the I-80 trip detail (map, 1,037 km or 644 mi, Utah · Nevada · California, I-80) in the screenshots; no `FATAL EXCEPTION` |
 | Board, on a phone | install the APK, record a short drive, End: the trip appears with a route. Also run the spike's Phase 0c steps |
+
+## Revision 2: review resolutions (these override the plan above)
+
+The review found the plan sound in shape but fixed these points. Where this list and the sections above differ, this list wins.
+
+### Decision gate
+ADR 0007 is still Proposed, and the phone run is pending. The board chose to build 0.1 now (2026-11-30). If the phone run fails and the Kotlin fallback is chosen:
+- **Kept:** the Kotlin UI, the service, Gradle, CI and the tokens.
+- **Ported:** the facade, `FileTripStore` and `TripDisplay`.
+
+The spike's phone numbers still come from the spike APK. This app is installed on the same phone.
+
+### In the core (PR A, tested on Linux)
+- **Display values:**
+  - `TripDisplay.row`/`detail` produce Codable `TripRowDisplay`/`TripDetailDisplay`: distance via `DistanceUnit.displayValue`, places, header places, the noun, the main road and `mainRoadName` ("I-80"), the summit in m or ft (`ProfileUnit`), and the `MapScene`;
+  - start/end area labels come from `AreaNamer`, with the app's localized format;
+  - `Trip.needsProcessing` is shared with iOS;
+  - stats fall back to `TripAnalyzer` for unprocessed trips;
+  - the façade only encodes these (dates in ms), and the JSON key lists above are replaced by these types.
+- **Storage:** `FileTripStore` buffers appends (20 points or 30 s, `flush()`), as iOS `SwiftDataTripStore` does. Kotlin sends each fix; there's no batching timer in Kotlin.
+
+### Facade (`android/core-android`)
+- **Product:** `RoadPrintCoreJNI` (`libRoadPrintCoreJNI.so`), so it doesn't clash with the core's product.
+- **Linux tests:** the JNI target is `#if os(Android)`, and `shim.h` only includes `<jni.h>` on Android, so `swift test` runs on Linux.
+- **Import:** uses `TripImporter.plan`, so the importer and duplicate rules are shared.
+- **Session start:** "now" on start and on resume, as iOS `RecordingModel`.
+- **Forgotten trips:** at `open`, a trip still recording that ends in a long stop (`TripAnalyzer.unfinishedTripAction == .forgotToEnd`) is ended at that stop without asking. 0.1 has no prompt, and this stops a later drive from being appended to it.
+- **New calls:** `defaultUnit(region)`; `detail(..., areaFormat)`; `flush()`.
+- **Tests:** facade tests run every call on a plain `Thread` and assert outside it, in a serialized suite.
+
+### App
+- **Recording lifecycle:** `RecordingService` owns it. Fixes and End go through one queue, so End can't race the last fix. All core calls run on one `CoreRepo` thread, after `open` (a `CompletableDeferred`). `START_NOT_STICKY`; `MainActivity` restarts the service on reopen when a trip is still recording.
+- **Permissions:** fine and coarse are requested together (plus notifications on 33+). Approximate-only and denied each show a message and an "Open Settings" button.
+- **Altitude:** `AltitudeConverterCompat` comes from `androidx.core:core-location-altitude` 1.0.1, a new dependency for sea-level altitude, which ADR 0007 requires. It runs on the worker thread. On failure, there is no altitude.
+- **Debug:** `buildConfig` is on; extras `rp.importSample` / `rp.tab` work only in debug; the sample asset is present only in CI-built debug APKs.
+- **Gradle:**
+  - the root is `android/`, with `:app`;
+  - `buildscript` has its own repositories;
+  - the theme is `android:Theme.Material.NoActionBar` (no MDC dependency);
+  - `keepDebugSymbols` as in the spike;
+  - `kotlinx-coroutines-android` 1.11.0 is explicit.
+- **Tokens:** `gen-tokens.mjs` also writes `Tokens.kt`: both palettes, plus space, radius, size and stroke in dp. `check.sh` and `gen-tokens.test.mjs` check it, and the map strokes come from it.
+
+### CI
+- **Shared script:** `collect-native-libs.py` moves to `android/scripts/`, shared with the spike.
+- **`android-core-facade.yml`:** Linux only. It also runs on `RoadPrintCore/**` changes.
+- **`android-app.yml`:** the `native` and `apk` jobs, with the spike's toolchain steps, plus `android/scripts/smoke-test-app.sh`: install, grant, open the sample trip, take 4 screenshots, fail on `FATAL EXCEPTION`.
+
+### Accepted for 0.1, measured later
+- **Rewriting the active trip:** the whole file is re-encoded every 20 points (pretty-printed JSON, about 2 MB at 10,000 points). This gets measured on the phone, and an append-only points file is the fix if it matters.
+- **Swift Testing on Android:** discovery inside the app process isn't needed for 0.1.

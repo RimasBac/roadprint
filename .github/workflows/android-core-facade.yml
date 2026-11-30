@@ -1,0 +1,20 @@
+name: android-core-facade
+# The Android app's core facade (android/core-android) on Linux with Swift 6.4.3. Cheap, so it also runs
+# when RoadPrintCore changes (docs/designs/android-app-0.1.md). No emulator here.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['RoadPrintCore/**', 'android/core-android/**', '.github/workflows/android-core-facade.yml']
+permissions:
+  contents: read
+concurrency:
+  group: android-core-facade-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  facade-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: swift:6.4.3-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: swift test --package-path android/core-android

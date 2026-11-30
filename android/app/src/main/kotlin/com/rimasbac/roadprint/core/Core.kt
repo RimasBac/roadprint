@@ -1,0 +1,24 @@
+package com.rimasbac.roadprint.core
+
+/**
+ * The shared Swift core (android/core-android, libRoadPrintCoreJNI.so). JSON comes back as UTF-8 bytes.
+ * Swift errors arrive as RuntimeException. Call only through [CoreRepo], which runs every call on one
+ * thread in order and after `open`.
+ */
+internal object Core {
+    init {
+        System.loadLibrary("RoadPrintCoreJNI")
+    }
+
+    external fun open(dir: String, places: ByteArray, roads: ByteArray, areas: ByteArray): ByteArray
+    external fun start(): ByteArray
+    external fun recording(): ByteArray
+    external fun addFixes(fixes: ByteArray): Int
+    external fun flush()
+    external fun end(atMs: Long): ByteArray
+    external fun list(unit: String): ByteArray
+    external fun detail(id: String, unit: String, width: Double, height: Double, areaFormat: String): ByteArray
+    external fun delete(id: String)
+    external fun importFile(file: ByteArray, name: String): ByteArray
+    external fun defaultUnit(region: String): ByteArray
+}

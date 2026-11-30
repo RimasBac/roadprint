@@ -1,0 +1,155 @@
+import Foundation
+import Testing
+import RoadPrintCore
+@testable import AndroidCore
+
+// AndroidCore on Linux (docs/designs/android-app-0.1.md, item 7). Every call runs on a plain Thread,
+// as the app makes them from Kotlin threads: blocking a Swift concurrency thread could starve the pool.
+
+private let repo = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+private func resource(_ name: String) throws -> Data {
+    try Data(contentsOf: repo.appendingPathComponent("RoadPrintCore/Sources/RoadPrintCore/Resources/\(name)"))
+}
+private func gpx() throws -> Data {
+    try Data(contentsOf: repo.appendingPathComponent("RoadPrintCore/Tests/RoadPrintCoreTests/Fixtures/i80-slc-sac.gpx"))
+}
+
+private func onPlainThread<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { continuation in
+        Thread { continuation.resume(with: Result { try body() }) }.start()
+    }
+}
+
+private func openCore(_ folder: String) throws -> AndroidCore {
+    let core = AndroidCore()
+    _ = try core.open(directory: folder, places: resource("places.rpgeo"), roads: resource("roads.rpgeo"), areas: resource("areas.rppl"))
+    return core
+}
+
+private func tempFolder() -> String {
+    FileManager.default.temporaryDirectory.appendingPathComponent("ac-" + UUID().uuidString).path
+}
+
+private func object(_ data: Data) throws -> [String: Any] {
+    try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+}
+
+/// The I-80 fixture as Kotlin would send it, shifted to start `offset` seconds after `start`
+/// (fix spacing kept, so speeds stay real).
+private func fixes(after start: Date, offset: TimeInterval = 1) throws -> (Data, Int64) {
+    let points = try GPXReader.parse(gpx())
+    let shift = start.timeIntervalSince(points[0].timestamp) + offset
+    let items: [[String: Any]] = points.map { p in
+        var item: [String: Any] = ["lat": p.latitude, "lon": p.longitude, "hAcc": p.horizontalAccuracy,
+                                   "t": Int64((p.timestamp.timeIntervalSince1970 + shift) * 1000)]
+        if let alt = p.altitude { item["alt"] = alt }
+        return item
+    }
+    let lastMs = Int64((points[points.count - 1].timestamp.timeIntervalSince1970 + shift) * 1000)
+    return (try JSONSerialization.data(withJSONObject: items), lastMs)
+}
+
+private func ms(_ data: Data) throws -> Double {
+    try #require(try object(data)["startedAtMs"] as? NSNumber).doubleValue
+}
+
+// Threads return raw results; every #expect runs in the async test body, where Swift Testing
+// knows the current test.
+@Suite(.serialized) struct AndroidCoreTests {
+    struct Recorded: Sendable { var accepted: Int; var recording: Data; var after: Data; var id: Data; var list: Data; var km: Data; var mi: Data }
+
+    @Test func recordEndListAndDetail() async throws {
+        let folder = tempFolder()
+        let r = try await onPlainThread { () throws -> Recorded in
+            let core = try openCore(folder)
+            let (batch, lastMs) = try fixes(after: Date(timeIntervalSince1970: try ms(core.start()) / 1000))
+            let accepted = try core.addFixes(batch)
+            let recording = try core.recording()
+            let idData = try core.end(atMs: lastMs)
+            let id = try #require(try object(idData)["id"] as? String)
+            return Recorded(accepted: accepted, recording: recording, after: try core.recording(), id: idData,
+                            list: try core.list(unit: "km"),
+                            km: try core.detail(id: id, unit: "km", width: 390, height: 460),
+                            mi: try core.detail(id: id, unit: "mi", width: 390, height: 460))
+        }
+        #expect(r.accepted == 1045)
+        #expect(try object(r.recording)["points"] as? Int == 1045)
+        #expect(try object(r.after).isEmpty)
+        let id = try object(r.id)["id"] as? String
+        let rows = try #require(try JSONSerialization.jsonObject(with: r.list) as? [[String: Any]])
+        #expect(rows.count == 1)
+        #expect((rows.first?["id"] as? String)?.lowercased() == id)
+
+        let km = try object(r.km)
+        let distance = try #require(km["distance"] as? Double)
+        #expect(distance > 1000 && distance < 1060)
+        #expect(km["places"] as? [String] == ["Utah", "Nevada", "California"])
+        #expect((km["mainRoad"] as? [String: Any])?["ref"] as? String == "80")
+        #expect(km["scene"] is [String: Any])
+        #expect(km["altitudeUnit"] as? String == "meter")
+        #expect(km["placesNoun"] as? String == "states")
+        let mi = try object(r.mi)
+        #expect(abs(try #require(mi["distance"] as? Double) - distance / 1.609344) <= 1)
+        #expect(mi["altitudeUnit"] as? String == "foot")
+    }
+
+    @Test func importGPXThenDelete() async throws {
+        let folder = tempFolder()
+        let (detail, listAfter) = try await onPlainThread { () throws -> (Data, Data) in
+            let core = try openCore(folder)
+            let id = try #require((try object(core.importFile(gpx(), fileName: "i80.gpx"))["ids"] as? [String])?.first)
+            let detail = try core.detail(id: id, unit: "km", width: 390, height: 460)
+            try core.delete(id: id)
+            return (detail, try core.list(unit: "km"))
+        }
+        #expect(try object(detail)["status"] as? String == "completed")
+        #expect((try JSONSerialization.jsonObject(with: listAfter) as? [Any])?.isEmpty == true)
+    }
+
+    @Test func fixesFromBeforeTheSessionAreDropped() async throws {
+        let folder = tempFolder()
+        let accepted = try await onPlainThread { () throws -> Int in
+            let core = try openCore(folder)
+            let (old, _) = try fixes(after: Date(timeIntervalSince1970: try ms(core.start()) / 1000), offset: -86_400 * 30)
+            return try core.addFixes(old)
+        }
+        #expect(accepted == 0)
+    }
+
+    @Test func aSecondCoreResumesTheRecording() async throws {
+        let folder = tempFolder()
+        let (startedID, resumed, acceptedAfterResume) = try await onPlainThread { () throws -> (String?, Data, Int) in
+            let first = try openCore(folder)
+            let started = try first.start()
+            let (batch, lastMs) = try fixes(after: Date(timeIntervalSince1970: try ms(started) / 1000))
+            _ = try first.addFixes(batch)
+            let second = try openCore(folder)   // the app was killed and relaunched
+            let resumed = try second.recording()
+            let (more, _) = try fixes(after: Date(timeIntervalSince1970: Double(lastMs) / 1000), offset: 60)
+            let accepted = try second.addFixes(more)
+            _ = try second.end(atMs: lastMs)
+            return (try object(started)["id"] as? String, resumed, accepted)
+        }
+        #expect(try object(resumed)["id"] as? String == startedID)
+        #expect(acceptedAfterResume == 1045)
+    }
+
+    @Test func callsBeforeOpenThrow() async throws {
+        let error = try await onPlainThread { () -> String? in
+            do { _ = try AndroidCore().start(); return nil } catch { return String(describing: error) }
+        }
+        #expect(error == "core not opened")
+    }
+
+    @Test func unitsAreChecked() {
+        #expect(throws: AndroidCore.AndroidCoreError.badInput("unit must be km or mi")) { try AndroidCore.unit("ft") }
+    }
+}
+
+@Test func defaultUnitFollowsTheRegion() {
+    #expect(AndroidCore.defaultUnit(region: "US") == "mi")
+    #expect(AndroidCore.defaultUnit(region: "LT") == "km")
+    #expect(AndroidCore.defaultUnit(region: "") == "km")
+}
