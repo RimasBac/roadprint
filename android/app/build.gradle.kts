@@ -5,8 +5,10 @@ plugins {
 
 android {
     namespace = "com.rimasbac.roadprint"
-    // Compose 1.13 libraries need compileSdk 37 (AAR metadata); targetSdk stays 36.
-    compileSdk = 37
+    // Compose 1.13 libraries need compileSdk 37.1+ (AAR metadata); targetSdk stays 36.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.rimasbac.roadprint"
