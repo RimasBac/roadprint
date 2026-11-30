@@ -244,7 +244,7 @@ New third-party dependencies (AGENTS.md §8), CI only. Both are removed with the
 9. `RoadPrintCore/Tests/RoadPrintCoreTests/LocaleBehaviourTests.swift` (Create):
    - `@Test func cardUppercaseExpandsSharpS() { #expect(CardText.uppercased("Straße über") == "STRASSE ÜBER") }`. This pins the card text mapping.
    - `@Test func icuLocaleTailoringIsPresent() { #expect("istanbul".uppercased(with: Locale(identifier: "tr_TR")) == "İSTANBUL") }`. It fails if Foundation runs without ICU locale data. That is what Problem 2 asks about on Android.
-10. `.github/workflows/core-goldens.yml` (Create). It runs only through `workflow_dispatch`, with `permissions: contents: read`. One job: `ubuntu-latest`, `timeout-minutes: 20`, container `swift:6.2.4-noble`, the same image and debug configuration as `core-tests`. Steps:
+10. `.github/workflows/core-goldens.yml` (Create). Triggers: `workflow_dispatch`, and `pull_request` limited to `GoldenFiles.swift` and the workflow file (GitHub can dispatch a workflow only once it is on `main`, so PR 2 needs the PR trigger). `permissions: contents: read`. One job: `ubuntu-latest`, `timeout-minutes: 20`, container `swift:6.2.4-noble`, the same image and debug configuration as `core-tests`. Steps:
     1. `actions/checkout` (pinned SHA).
     2. With `GOLDEN_OUTPUT_DIR=${{ github.workspace }}/build/goldens`, run `swift test --package-path RoadPrintCore --filter "processedI80ExportMatchesGolden|brennerRasterMatchesGolden" || true`. It fails until the goldens exist; the candidates are written first.
     3. Upload `build/goldens/` as artifact `golden-candidates`, with `retention-days: 7`.
