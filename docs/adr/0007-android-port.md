@@ -1,7 +1,7 @@
 # ADR 0007: Android app with a shared Swift core
 
 - Date: 2026-11-26
-- Status: **Proposed.** Board, 2026-11-26: CTO review now, **no Android work before the iOS App Store launch**. After launch, the spike (Phase 0 in [docs/android/PLAN.md](../android/PLAN.md)) decides.
+- Status: **Proposed.** Board, 2026-11-30: Phase 0 spike started ([design](../designs/android-phase0-spike.md)). Decision 3 (JNI vs swift-java) moves to Phase 1.
 - Owner: CTO. Plan §3 ("Android maybe later"), §4.8, §6. AGENTS.md §7, §7b.
 - Related: [ADR 0005](0005-icloud-sync.md) (sync), [ADR 0006](0006-terrain-elevation-tiles.md) (tiles), [ADR 0008](0008-android-backup.md) (Android backup).
 

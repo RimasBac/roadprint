@@ -6,18 +6,18 @@
 
 ## 1. When
 
-**Board decision, 2026-11-26: no Android work before the iOS App Store launch.** Until then this plan is only reviewed. No Android issues, no spike, no Play account. The only things that apply now are the AGENTS.md §7 rules for new iOS code.
+**Board decision, 2026-11-30: Android Phase 0 starts now**, run by the board in a local session ([design](../designs/android-phase0-spike.md)). The Play Console account still waits until the iOS launch.
 
 | Band | Starts | Why |
 |---|---|---|
-| Now, until the iOS launch | CTO review of these docs. AGENTS.md §7 rules 8–9 for new code | Nothing competes with the iOS launch for agent time or board attention |
-| Right after the iOS App Store launch | Phase 0 spike and the Play Console account, together | Both have long lead times: account verification, and the 14-day closed test (PLAY_STORE.md §1) |
+| Now | Phase 0 spike (board) | Tests whether RoadPrintCore builds, passes its tests and fits the size and speed limits on Android |
+| After the iOS App Store launch | Play Console account | Account verification lead times, see PLAY_STORE.md §1 |
 | After the spike decision | Phases 1–4 | — |
 | After Android launch | Phase 5 options (Drive sync, server, cross-platform Pro) | Driven by beta and launch numbers |
 
 ## 2. Phases
 
-### Phase 0: spike (1–2 weeks, one engineer + CTO)
+### Phase 0: spike (board, local session; design in docs/designs/android-phase0-spike.md)
 - Cross-compile `RoadPrintCore` with the Swift 6.3+ Android SDK in a GitHub Linux job. Run the core tests on an emulator.
 - A minimal Kotlin app: load a GPX fixture → `processTrip` through the bridge → draw the trip map and heat scene in Compose → render Brenner terrain.
 - Measure the five exit criteria in ADR 0007 on a real mid-range phone (Q10).
@@ -103,7 +103,7 @@ Ordered by how soon they block work.
 | # | Question | Why it matters | Proposed answer |
 |---|---|---|---|
 | Q1 | **Play account: personal or organisation?** | Organisation skips the 12-testers-for-14-days rule and shows a company name instead of yours, but needs a legal entity and a D-U-N-S number | **Decided (board, 2026-11-26): personal**, on the project's own Google account (the board has it). So the 12×14 closed test applies: recruit at least 12 Android drivers before Phase 4 |
-| Q2 | **Start Android now or after the iOS launch?** | Agent time and board attention are shared with the iOS v1 launch | **Decided (board, 2026-11-26): after the iOS launch**, the spike and the Play account included |
+| Q2 | **Start Android now or after the iOS launch?** | Agent time and board attention are shared with the iOS v1 launch | **Decided (board, 2026-11-30): Phase 0 now, Play Console after the iOS launch.** |
 | Q3 | **Pro across platforms?** | A driver who pays on iPhone and moves to Android pays again. Fixing it needs accounts (Sign in with Apple/Google + RevenueCat app user ID), which v1 avoids | v1: Pro is per store, said clearly in the paywall and FAQ. Revisit with Q14 |
 | Q4 | **Backup: is Auto Backup + export enough for Android v1?** | No live sync like iCloud. Restore can be up to a day old | Yes (ADR 0008). Drive sync only if beta data shows a need |
 | Q5 | **Shared Swift core or Kotlin port?** | The long-term maintenance model | Decided by the spike measurements (ADR 0007) |
