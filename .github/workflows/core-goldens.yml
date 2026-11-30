@@ -1,0 +1,30 @@
+name: core-goldens
+# Writes candidate goldens for the cross-platform core tests (GoldenFiles.swift) on the reference
+# platform: x86_64 Linux, Swift 6.2.4, debug, the same as core-tests. Review the artifact and commit
+# the files by hand; CI never updates a golden (docs/designs/android-phase0-spike.md, item 11).
+on:
+  workflow_dispatch:
+  # Dispatch only works once this file is on main, so the PR that adds or changes goldens runs it too.
+  pull_request:
+    paths: ['RoadPrintCore/Tests/RoadPrintCoreTests/GoldenFiles.swift', '.github/workflows/core-goldens.yml']
+permissions:
+  contents: read
+jobs:
+  candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: swift:6.2.4-noble
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Write candidates
+        env:
+          GOLDEN_OUTPUT_DIR: ${{ github.workspace }}/build/goldens
+        run: |
+          # Fails until the goldens are committed; each test writes its candidate before comparing.
+          swift test --package-path RoadPrintCore --filter "processedI80ExportMatchesGolden|brennerRasterMatchesGolden" || true
+          ls -l build/goldens
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-candidates
+          path: build/goldens/
+          retention-days: 7
