@@ -26,6 +26,7 @@ private func processedI80() throws -> Trip {
     let km = TripDisplay.detail(trip, unit: .kilometers, places: try PlaceIndex.bundled(), size: (390, 460))
     #expect(km.scene != nil)
     #expect(km.mainRoad?.ref == "80")
+    #expect(km.mainRoadName == "I-80")
     #expect(km.placesNoun == .states)
     #expect(km.headerPlaces == ["Utah", "Nevada", "California"])
     #expect(km.altitudeUnit == .meter)
@@ -64,4 +65,22 @@ private func processedI80() throws -> Trip {
     #expect(decoded.places == detail.places)
     #expect(decoded.placesNoun == detail.placesNoun)
     #expect(decoded.scene?.routes.count == detail.scene?.routes.count)
+}
+
+@Test func roadNamesAndAreaLabels() throws {
+    #expect(TripDisplay.roadName(MainRoad(network: .usHighway, ref: "50")) == "US-50")
+    #expect(TripDisplay.roadName(MainRoad(network: .eRoad, ref: "E40")) == "E40")
+    let trip = try processedI80()
+    let detail = TripDisplay.detail(trip, unit: .kilometers, places: try PlaceIndex.bundled(), areas: try AreaNamer.bundled(),
+                                    areaLabel: { "\($0) area" }, size: (390, 460))
+    let labels = [detail.scene?.startArea?.label?.text, detail.scene?.endArea?.label?.text].compactMap { $0 }
+    #expect(labels.allSatisfy { $0.hasSuffix(" area") })
+}
+
+@Test func unprocessedTripsFallBackToComputedStats() {
+    let t0 = Date(timeIntervalSince1970: 1_780_000_000)
+    let points = (0..<30).map { TrackPoint(latitude: 47 + Double($0) * 0.001, longitude: 11, timestamp: t0.addingTimeInterval(Double($0) * 10), horizontalAccuracy: 5) }
+    let trip = Trip(createdAt: t0, status: .completed, points: points, endedAt: t0.addingTimeInterval(300))
+    let row = TripDisplay.row(trip, unit: .kilometers)
+    #expect(row.distance > 0)
 }
