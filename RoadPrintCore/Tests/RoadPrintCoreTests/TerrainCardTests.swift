@@ -415,3 +415,25 @@ private let flatRelief = SyntheticRelief(bumps: [
     let peak = "before render " + before + ", peak " + status("VmHWM")
     print("parity \(mode): \(dt), z\(plan.zoom), \(plan.tiles.count) tiles (\(tiles.count) present), k \(r.exaggeration), gw \(plan.camera.groundWidth / 1000) km, gd \(plan.camera.groundDepth / 1000) km, hidden \(r.ribbon.filter(\.hidden).count)/\(r.ribbon.count), summit \(r.summitIndex.map(String.init) ?? "-") \(peak)")
 }
+
+// MARK: - cross-platform raster golden
+
+// Brenner (Innsbruck → Bolzano), the same points as `planBrennerChoosesZoom10`, over synthetic relief.
+// The Android spike renders the same scene (android/core-bridge SpikeFacade.prepareBrenner): keep both equal.
+private let brennerRoute = line([(47.21, 11.40), (47.10, 11.45), (47.00, 11.51), (46.90, 11.45),
+                                 (46.80, 11.57), (46.71, 11.65), (46.60, 11.55), (46.55, 11.40)])
+private let brennerRelief = SyntheticRelief(bumps: [
+    Bump(amp: 600, lat: 0, latSigma: 0, lon: 0, lonSigma: 0),                // a flat 600 m base
+    Bump(amp: 2400, lat: 47.0, latSigma: 0.08, lon: 11.5, lonSigma: 0.5),    // an east–west ridge at 47.0° N
+    Bump(amp: 1500, lat: 46.75, latSigma: 0.06, lon: 11.75, lonSigma: 0.06), // a peak beside the road
+])
+
+// A coarse thumbnail within ±2 per channel: rasters may differ in the last bits between CPUs and
+// C libraries without looking different (docs/designs/android-phase0-spike.md).
+@Test func brennerRasterMatchesGolden() throws {
+    let req = TerrainRequest(mode: .route, route: brennerRoute, places: [])
+    let plan = try #require(TerrainCard.plan(req))
+    let render = TerrainCard.render(req, plan: plan, tiles: brennerRelief.tiles(for: plan), landCover: landCover)
+    try GoldenFiles.compareThumbnail(.make(rgba: render.rgba, width: render.width, height: render.height),
+                                     name: "terrain-brenner-thumb-golden.json")
+}
