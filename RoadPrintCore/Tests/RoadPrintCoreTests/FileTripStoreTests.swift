@@ -44,6 +44,7 @@ private func point(_ i: Int) -> TrackPoint {
     try await store.save(trip)
     let later = t0.addingTimeInterval(120)
     try await store.append([point(1), point(2)], toTripWithID: trip.id, updatedAt: later)
+    try await store.flush()
     let loaded = try #require(await store.trip(id: trip.id))
     #expect(loaded.points.count == 3)
     #expect(loaded.updatedAt == later)
@@ -87,4 +88,29 @@ private func point(_ i: Int) -> TrackPoint {
     #expect(ended.status != .recording)
     #expect(try await store.activeTrip()?.id == nil)
     #expect(try await store.trip(id: started.id)?.points.count == 3)
+}
+
+@Test func fileStoreBuffersAppendsUntilFlush() async throws {
+    let folder = try tempFolder()
+    let store = try FileTripStore(directory: folder)
+    let trip = Trip(createdAt: t0, status: .recording)
+    try await store.save(trip)
+    try await store.append([point(0), point(1)], toTripWithID: trip.id, updatedAt: t0.addingTimeInterval(1))
+    // Reads include buffered points; the file doesn't have them yet.
+    #expect(try await store.trip(id: trip.id)?.points.count == 2)
+    #expect(try await FileTripStore(directory: folder).trip(id: trip.id)?.points.count == 0)
+    try await store.flush()
+    #expect(try await FileTripStore(directory: folder).trip(id: trip.id)?.points.count == 2)
+}
+
+@Test func fileStoreWritesAfterTwentyPointsOrThirtySeconds() async throws {
+    let folder = try tempFolder()
+    let store = try FileTripStore(directory: folder)
+    let trip = Trip(createdAt: t0, status: .recording)
+    try await store.save(trip)
+    try await store.append((0..<20).map(point), toTripWithID: trip.id, updatedAt: t0)
+    #expect(try await FileTripStore(directory: folder).trip(id: trip.id)?.points.count == 20)
+    try await store.append([point(20)], toTripWithID: trip.id, updatedAt: t0.addingTimeInterval(1))
+    try await store.append([point(21)], toTripWithID: trip.id, updatedAt: t0.addingTimeInterval(31))
+    #expect(try await FileTripStore(directory: folder).trip(id: trip.id)?.points.count == 22)
 }
