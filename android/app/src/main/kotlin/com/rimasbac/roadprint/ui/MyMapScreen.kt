@@ -68,6 +68,7 @@ import com.rimasbac.roadprint.design.RoadSign
 import com.rimasbac.roadprint.design.RowDivider
 import com.rimasbac.roadprint.design.SecondaryButton
 import com.rimasbac.roadprint.design.SectionTitle
+import com.rimasbac.roadprint.design.ShrinkText
 import com.rimasbac.roadprint.design.TokenText
 import com.rimasbac.roadprint.design.Tokens
 import com.rimasbac.roadprint.pro.Pro
@@ -385,9 +386,10 @@ private fun placeNoun(context: android.content.Context, key: String) = context.g
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.Stat(value: String, label: String) {
     val p = LocalPalette.current
+    // iOS: one line each, shrinking as far as 0.6 rather than clipping.
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
-        TokenText(value, Tokens.Type.statNumber, maxLines = 1)
-        TokenText(label, Tokens.Type.statLabel, p.textSecondary, maxLines = 1)
+        ShrinkText(value, Tokens.Type.statNumber, minScale = 0.6f)
+        ShrinkText(label, Tokens.Type.statLabel, p.textSecondary, minScale = 0.6f)
     }
 }
 
@@ -416,7 +418,8 @@ private fun TopRoads(d: JSONObject, filter: MapFilter, pro: Boolean, unit: Strin
                         TokenText(name, Tokens.Type.body.copy(weight = 600))
                         TokenText("${compactDistance(row.getDouble("distance"))} $unitWord", Tokens.Type.statLabel, p.textSecondary)
                     }
-                    TokenText("${NumberFormat.getIntegerInstance().format(row.getInt("trips"))}×", Tokens.Type.statNumber, if (chosen) p.accentText else p.text)
+                    ShrinkText("${NumberFormat.getIntegerInstance().format(row.getInt("trips"))}×", Tokens.Type.statNumber,
+                        if (chosen) p.accentText else p.text, minScale = 0.6f)
                 }
             }
         }

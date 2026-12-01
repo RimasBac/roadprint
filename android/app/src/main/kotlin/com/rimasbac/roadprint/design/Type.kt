@@ -34,13 +34,16 @@ object Fonts {
     fun family(name: String): FontFamily = if (name == "Barlow Condensed") barlowCondensed else inter
 }
 
-/** A Compose style for a token. Tracking (points on iOS) becomes em of the font size. */
-fun TypeToken.style(): TextStyle = TextStyle(
+/**
+ * A Compose style for a token. Tracking (points on iOS) becomes em of the font size. Barlow numbers always
+ * use tabular figures (iOS statNumber is monospacedDigit); [tabular] adds them to Inter text too.
+ */
+fun TypeToken.style(tabular: Boolean = false): TextStyle = TextStyle(
     fontFamily = Fonts.family(family),
     fontWeight = FontWeight(weight),
     fontSize = size.sp,
     letterSpacing = if (tracking == 0f) TextStyle.Default.letterSpacing else (tracking / size).em,
-    fontFeatureSettings = if (family == "Barlow Condensed") "tnum" else null,
+    fontFeatureSettings = if (tabular || family == "Barlow Condensed") "tnum" else null,
 )
 
 /** Applies the token's case (iOS `textCase`). */

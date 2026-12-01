@@ -149,7 +149,7 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
                             }
                         }
                         overview?.let {
-                            TokenText(stringResource(R.string.career_line, Format.distance(context, it.careerDistance, unit)), Tokens.Type.body)
+                            TokenText(stringResource(R.string.career_line, Format.distance(context, it.careerDistance, unit)), Tokens.Type.body, tabular = true)
                         }
                         if (list.size > 1) SecondaryButton(stringResource(R.string.all_trips)) { onAllTrips() }
                     }
@@ -237,7 +237,8 @@ fun TripRowCard(row: TripRow, unit: String, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
                 TokenText(Format.dateTime(row.startedAtMs), Tokens.Type.statLabel, p.textSecondary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.l.dp)) {
+                // iOS ViewThatFits: one row 16 apart, or stacked 8 apart.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.l.dp), verticalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
                     TokenText(Format.distance(context, row.distanceExact, unit), Tokens.Type.statNumber, maxLines = 1)
                     TokenText(Format.duration(row.movingSeconds), Tokens.Type.statNumber, maxLines = 1)
                 }

@@ -29,12 +29,16 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 // iOS design components (App/Design: RPButtonStyle, RPCard, RPStat, RPNumberStat, RPSectionTitle).
 
-/** Text in a token style, with the token's upper-casing. */
+/**
+ * Text in a token style, with the token's upper-casing. A line-limited text ends in an ellipsis, as iOS
+ * truncates. [tabular] gives Inter text tabular figures (iOS `.monospacedDigit()`).
+ */
 @Composable
 fun TokenText(
     text: String,
@@ -43,8 +47,10 @@ fun TokenText(
     modifier: Modifier = Modifier,
     align: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
+    tabular: Boolean = false,
 ) {
-    Text(token.text(text), modifier = modifier, color = color, style = token.style(), textAlign = align, maxLines = maxLines)
+    Text(token.text(text), modifier = modifier, color = color, style = token.style(tabular), textAlign = align,
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
 /** Full width, min height 50, radius 14, padding 16 × 8. Pressed: scale 0.97, opacity 0.85. Disabled 0.4. */
@@ -53,7 +59,9 @@ private fun RPButton(label: String, primary: Boolean, enabled: Boolean, modifier
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.97f else 1f,
+    // Reduce Motion: no press scale (iOS RPButtonSurface); the opacity still changes.
+    val still = reduceMotion()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed && enabled && !still) 0.97f else 1f,
         androidx.compose.animation.core.tween(150), label = "press scale")
     val pressAlpha by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.85f else 1f,
         androidx.compose.animation.core.tween(150), label = "press alpha")
@@ -102,12 +110,12 @@ fun RPCard(modifier: Modifier = Modifier, padding: Dp = Tokens.Space.l.dp, conte
 fun SectionTitle(text: String, modifier: Modifier = Modifier) =
     TokenText(text, Tokens.Type.cardTitle, LocalPalette.current.textSecondary, modifier)
 
-/** Value (statNumber) over label (statLabel, secondary), spacing 2. */
+/** Value (statNumber) over label (statLabel, secondary), spacing 2. Both shrink to fit rather than clip. */
 @Composable
-fun NumberStat(value: String, label: String, modifier: Modifier = Modifier) {
+fun NumberStat(value: String, label: String, modifier: Modifier = Modifier, minScale: Float = 0.6f) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        TokenText(value, Tokens.Type.statNumber, maxLines = 1)
-        TokenText(label, Tokens.Type.statLabel, LocalPalette.current.textSecondary, maxLines = 1)
+        ShrinkText(value, Tokens.Type.statNumber, minScale = minScale)
+        ShrinkText(label, Tokens.Type.statLabel, LocalPalette.current.textSecondary, minScale = minScale)
     }
 }
 

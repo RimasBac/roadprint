@@ -51,6 +51,7 @@ import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
 import com.rimasbac.roadprint.core.Overview
 import com.rimasbac.roadprint.core.Recovery
+import com.rimasbac.roadprint.design.FitRow
 import com.rimasbac.roadprint.design.LabelStat
 import com.rimasbac.roadprint.design.LocalPalette
 import com.rimasbac.roadprint.design.PrimaryButton
@@ -180,11 +181,12 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
     ) {
         TokenText(stringResource(R.string.you_title), Tokens.Type.screenTitle)
         overview?.let { o ->
+            // iOS: the career distance (an RPStat, spacing 4), then 16 below the two stats, 32 apart on one row
+            // or stacked 12 apart when they don't fit.
             RPCard {
-                TokenText(stringResource(R.string.career_distance), Tokens.Type.statLabel, p.textSecondary)
-                TokenText(Format.distance(context, o.careerDistance, unit), Tokens.Type.statNumber)
-                Spacer(Modifier.height(Tokens.Space.m.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xxl.dp)) {
+                LabelStat(stringResource(R.string.career_distance), Format.distance(context, o.careerDistance, unit))
+                Spacer(Modifier.height(Tokens.Space.l.dp))
+                FitRow(gap = Tokens.Space.xxl.dp, stackGap = Tokens.Space.m.dp, trailing = false, baseline = false) {
                     LabelStat(stringResource(R.string.trips), Format.grouped(o.trips))
                     LabelStat(stringResource(R.string.time_driving), Format.duration(o.movingSeconds))
                 }

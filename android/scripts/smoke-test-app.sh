@@ -167,6 +167,34 @@ shot 11-share-my-map 6
 tap_text "Done"
 sleep 1
 
+# Large text (about iOS accessibility3): the sample trip's detail, scrolled to its stats, elevation and career,
+# then You and Drive. The font scale is reset afterwards.
+adb shell settings put system font_scale 1.8
+sleep 2
+adb shell am start -W --ez rp.pro false --es rp.tab alltrips -n "$pkg/$activity" >/dev/null
+sleep 4
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+row=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -E 'text="[0-9.,]+ (km|mi)"' | tail -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | grep -o '[0-9]*' | tr '\n' ' ' || true)
+if [ -n "$row" ]; then
+  set -- $row
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  shot 12-large-trip-detail 5
+  read -r W H < <(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
+  adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 400
+  shot 12b-large-trip-detail-stats 2
+  adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 400
+  shot 12c-large-trip-detail-career 2
+else
+  echo "::warning::no trip row at large text"
+  shot 12-large-all-trips 1
+fi
+adb shell am start -W --es rp.tab you -n "$pkg/$activity" >/dev/null
+shot 13-large-you 3
+adb shell am start -W --es rp.tab drive -n "$pkg/$activity" >/dev/null
+shot 14-large-drive 3
+adb shell settings put system font_scale 1.0
+sleep 2
+
 adb logcat -d > "$out/logcat.txt"
 grep -E "RoadPrint|AndroidRuntime" "$out/logcat.txt" | tail -40 || true
 if grep -q "FATAL EXCEPTION" "$out/logcat.txt"; then
