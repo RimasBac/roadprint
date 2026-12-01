@@ -94,6 +94,15 @@ public func coreOverview(_ env: Env, _ thiz: jobject?, _ unit: jstring?) -> jbyt
     bytes(env) { try core.overview(unit: string(env, unit)) }
 }
 
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_shareCard")
+public func coreShareCard(_ env: Env, _ thiz: jobject?, _ id: jstring?, _ unit: jstring?, _ style: jstring?,
+                          _ areaFormat: jstring?, _ timeZone: jstring?) -> jbyteArray? {
+    bytes(env) {
+        try core.shareCard(id: string(env, id), unit: string(env, unit), style: string(env, style),
+                           areaFormat: string(env, areaFormat), timeZone: string(env, timeZone))
+    }
+}
+
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_exportNames")
 public func coreExportNames(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
     bytes(env) { try core.exportNames() }

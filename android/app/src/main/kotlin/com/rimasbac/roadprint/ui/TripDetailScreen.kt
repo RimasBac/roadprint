@@ -56,6 +56,7 @@ import com.rimasbac.roadprint.design.SecondaryButton
 import com.rimasbac.roadprint.design.TokenText
 import com.rimasbac.roadprint.design.Tokens
 import com.rimasbac.roadprint.design.style
+import com.rimasbac.roadprint.share.ShareSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -73,6 +74,7 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
     var showLoading by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var share by remember { mutableStateOf(false) }
     val areaFormat = stringResource(R.string.area_label)
     val screenHeight = LocalConfiguration.current.screenHeightDp
     val mapHeight = (screenHeight * 0.47).coerceIn(300.0, 460.0)
@@ -116,18 +118,21 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
                 }
             }
         }
-        if (summary) {
+        val canShare = detail?.hasMap == true
+        if (summary || canShare) {
             Column(Modifier.fillMaxWidth().background(p.background)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(p.border))
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
-                    // "Share trip card" arrives with the share cards (docs/android/PARITY_PLAN.md, B4).
-                    Spacer(Modifier.weight(1f))
-                    SecondaryButton(stringResource(R.string.done), Modifier.width(120.dp)) { onClose() }
+                    if (canShare) PrimaryButton(stringResource(R.string.share_trip_card), Modifier.weight(1f)) { share = true }
+                    else Spacer(Modifier.weight(1f))
+                    if (summary) SecondaryButton(stringResource(R.string.done), Modifier.width(120.dp)) { onClose() }
                 }
             }
         }
     }
+
+    if (share) ShareSheet(id) { share = false }
 
     if (confirmDelete) {
         AlertDialog(

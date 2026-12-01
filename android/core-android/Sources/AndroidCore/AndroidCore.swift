@@ -198,6 +198,27 @@ public final class AndroidCore: @unchecked Sendable {
         return try Self.encoder.encode(display)
     }
 
+    /// `ShareCardDisplay` for a map card (nightHighway, roadAtlas), made only from the trip's share summary.
+    /// `timeZone` is the phone's zone (Foundation on Android may not know it); `areaFormat` as in `detail`.
+    public func shareCard(id: String, unit: String, style: String, areaFormat: String = "%s", timeZone: String) throws -> Data {
+        let s = try current()
+        let trip = try find(id, in: s)
+        guard let styleID = ShareCardStyleID(rawValue: style) else { throw AndroidCoreError.badInput("style") }
+        let zone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "UTC")!
+        guard let summary = TripShareSummary.make(from: trip, options: ShareOptions(includeRoute: true, timeZone: zone)) else {
+            throw AndroidCoreError.badInput("trip not processed")
+        }
+        func label(_ area: ApproximateArea?) -> String? {
+            area.flatMap { s.areas.name(for: $0) }.map { areaFormat.replacingOccurrences(of: "%s", with: $0) }
+        }
+        let route = trip.route
+        // A trip shorter than the trim stores one circle as both ends: label it once (as iOS).
+        let end = route?.start == route?.end ? nil : label(route?.end)
+        let card = ShareCardDisplay.make(summary: summary, style: styleID, unit: try Self.unit(unit), places: s.places,
+                                         startLabel: label(route?.start), endLabel: end)
+        return try Self.encoder.encode(card)
+    }
+
     public func delete(id: String) throws {
         let s = try current()
         guard let uuid = UUID(uuidString: id) else { throw AndroidCoreError.badInput("id") }

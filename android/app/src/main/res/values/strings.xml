@@ -94,6 +94,17 @@
     <string name="area_label">%s area</string>
     <string name="route_map">Route map</string>
 
+    <string name="share_trip_card">Share trip card</string>
+
+    <!-- Share cards -->
+    <string name="share">Share</string>
+    <string name="share_card_preview">RoadPrint trip card</string>
+    <string name="style_night_highway">Night Highway</string>
+    <string name="style_road_atlas">Road Atlas</string>
+    <string name="card_hours">hours</string>
+    <string name="card_summit">%1$s summit</string>
+    <string name="card_made_with">Made with</string>
+
     <!-- Recording notification -->
     <string name="notification_channel">Trip recording</string>
     <string name="notification_title">Recording</string>

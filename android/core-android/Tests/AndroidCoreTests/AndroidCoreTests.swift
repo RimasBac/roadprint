@@ -186,3 +186,19 @@ private func ms(_ data: Data) throws -> Double {
         #expect(error == "bad input: no trips")
     }
 }
+
+@Suite(.serialized) struct ShareCardTests {
+    @Test func nightHighwayCardFromTheFacade() async throws {
+        let folder = tempFolder()
+        let card = try await onPlainThread { () throws -> Data in
+            let core = try openCore(folder)
+            let id = try object(core.importFile(gpx(), fileName: "i80.gpx"))["ids"] as! [String]
+            return try core.shareCard(id: id[0], unit: "mi", style: "nightHighway", areaFormat: "%s area", timeZone: "America/Denver")
+        }
+        let o = try object(card)
+        #expect(o["style"] as? String == "nightHighway")
+        #expect(o["scene"] is [String: Any])
+        #expect((o["mapHeight"] as? Double ?? 0) > 300)
+        #expect((o["startLabel"] as? String)?.hasSuffix(" area") == true)
+    }
+}

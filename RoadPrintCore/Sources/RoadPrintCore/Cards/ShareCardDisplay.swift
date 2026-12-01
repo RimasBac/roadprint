@@ -1,0 +1,191 @@
+import Foundation
+
+// The Night Highway and Road Atlas share cards as display values, for apps that draw them from the core
+// (the Android app today). Same rules as iOS App/Share/ShareCard.swift (ShareCardMetrics, ShareCardText,
+// ShareCardElevation); iOS moves onto these after the App Store launch (AGENTS.md §7.9). Every value is
+// made from a `TripShareSummary`, never from the trip (AGENTS.md §7b.3).
+
+/// The card styles in the share sheet, in strip order.
+public enum ShareCardStyleID: String, Sendable, Codable, CaseIterable {
+    case nightHighway, roadAtlas, print, terrain
+
+    public var isMapCard: Bool { self == .nightHighway || self == .roadAtlas }
+}
+
+/// Where a style draws its map, and how the map is laid out.
+public struct ShareCardMapLayout: Sendable, Equatable {
+    public var top: Double
+    public var height: Double
+    public var insets: ViewportInsets
+    public var labels: MapLabelRules
+}
+
+/// Card sizes in points: 360 × 640, exported at ×3 (1080 × 1920 px). Text stays between 73.3 and 533.3 pt,
+/// clear of the bars a Story or TikTok draws over the picture.
+public enum ShareCardGeometry {
+    public static let width = 360.0
+    public static let height = 640.0
+    public static let exportScale = 3.0
+    public static let margin = 24.0
+    public static let storySafeBottom = 533.33
+    public static let signatureCenter = 516.67
+    public static let signatureHeight = 22.0
+    public static let fadeTop = 100.0
+    public static let fadeBottom = 80.0
+    public static let chipHeight = 24.0
+    public static let ringRadius = 10.0
+    /// How much lower the text sits when there is no elevation strip.
+    public static let noElevationShift = 52.0
+    public static let atlasNoElevationShift = 40.0
+
+    /// Region codes never in a fade, 95 px from the route, 170 px apart.
+    public static func cardLabels(height: Double, band: Bool) -> MapLabelRules {
+        var rules = MapLabelRules()
+        rules.summitWidth = 84
+        rules.summitHeight = 20
+        rules.summitGap = 8.7
+        rules.summitRise = 4
+        rules.summitOffsets = [0, 3, 6, 9, 12, 16, 20, 24, -20, -24]
+        rules.summitRouteClearance = 3
+        if band { rules.regionBand = (fadeTop + 13)...(height - fadeBottom + 20) }
+        rules.regionRouteClearance = 31.7
+        rules.regionSpacing = 39
+        return rules
+    }
+
+    public static func map(_ style: ShareCardStyleID, hasElevation: Bool) -> ShareCardMapLayout {
+        switch style {
+        case .nightHighway, .print, .terrain:
+            let height = 333.33 + (hasElevation ? 0 : noElevationShift)
+            return ShareCardMapLayout(top: 0, height: height, insets: ViewportInsets(top: 94.7, left: 21.3, bottom: 84.6, right: 21.3),
+                                      labels: cardLabels(height: height, band: true))
+        case .roadAtlas:
+            let height = 260 + (hasElevation ? 0 : atlasNoElevationShift)
+            return ShareCardMapLayout(top: 133.33, height: height, insets: ViewportInsets(top: 30, left: 21, bottom: 30, right: 21),
+                                      labels: cardLabels(height: height, band: false))
+        }
+    }
+
+    /// How much lower the text block sits for this style.
+    public static func shift(_ style: ShareCardStyleID, hasElevation: Bool) -> Double {
+        if hasElevation { return 0 }
+        return style == .roadAtlas ? atlasNoElevationShift : noElevationShift
+    }
+}
+
+/// The trip's elevation as a shape: x is the share of the distance, y the share of the height (0 at the bottom).
+public struct ShareCardElevationShape: Sendable, Codable, Equatable {
+    public var series: [[CardPoint]]
+    public var summit: CardPoint
+
+    /// A nearly flat trip keeps a low line: the height is never stretched over less than this many feet or metres.
+    public static let minimumSpan = 60.0
+
+    public static func make(_ profile: ElevationProfile) -> ShareCardElevationShape? {
+        let altitudes = profile.series.flatMap { $0.map(\.altitude) } + [profile.summit.altitude]
+        guard let low = altitudes.min(), let high = altitudes.max(), profile.totalDistance > 0,
+              profile.series.contains(where: { $0.count > 1 }) else { return nil }
+        let span = max(high - low, minimumSpan), total = profile.totalDistance
+        func point(_ s: ElevationProfile.Sample) -> CardPoint {
+            CardPoint(x: min(max(s.distance / total, 0), 1), y: min(max((s.altitude - low) / span, 0), 1))
+        }
+        return ShareCardElevationShape(series: profile.series.map { $0.map(point) }, summit: point(profile.summit))
+    }
+}
+
+/// Everything a map card shows, as values the app turns into text with its own strings.
+public struct ShareCardDisplay: Sendable, Codable, Equatable {
+    public enum Chip: String, Sendable, Codable { case duration, places, altitude }
+    /// The Road Atlas stats, left to right.
+    public enum Stat: String, Sendable, Codable { case distance, hours, places, summit }
+
+    public var style: ShareCardStyleID
+    public var unit: DistanceUnit
+    /// The big number in the display unit: one decimal below 10, whole above (`DistanceUnit.displayValue`).
+    public var distance: Double
+    public var movingSeconds: Double
+    /// "Utah → California": the first and last region, or the countries when there are two or more.
+    public var title: String
+    /// The trip's day in the phone's time zone; the cards print it as a UTC calendar date.
+    public var day: ShareDay
+    /// How many regions or countries, and the word key: countries, state(s), province(s), region(s).
+    public var placeCount: Int?
+    public var placeNoun: String?
+    public var chips: [Chip]
+    public var stats: [Stat]
+    /// Region and country codes the trip crosses: their map labels are brighter.
+    public var crossedCodes: [String]
+    public var startLabel: String?
+    public var endLabel: String?
+    /// The highest point in feet (miles) or metres (km), whole.
+    public var summitAltitude: Double?
+    public var altitudeUnit: ProfileUnit
+    public var mainRoad: MainRoad?
+    public var mainRoadName: String?
+    /// "Donner Summit" when the highest point is a known pass.
+    public var summitName: String?
+    public var shift: Double
+    public var mapTop: Double
+    public var mapHeight: Double
+    public var scene: MapScene?
+    public var elevation: ShareCardElevationShape?
+
+    /// "Utah → California".
+    public static func title(_ places: TripPlaces) -> String {
+        let refs = places.regions.count >= 2 ? places.regions
+            : places.countries.count >= 2 ? places.countries
+            : places.regions.isEmpty ? places.countries : places.regions
+        guard let first = refs.first?.name, let last = refs.last?.name else { return "" }
+        return first == last ? first : "\(first) → \(last)"
+    }
+
+    /// (3, "states"): how many regions or countries the trip crosses, with its word key.
+    public static func placeCount(_ places: TripPlaces) -> (count: Int, noun: String)? {
+        if places.countries.count > 1 { return (places.countries.count, "countries") }
+        guard let first = places.regions.first else { return nil }
+        let count = places.regions.count, one = count == 1
+        switch first.code.split(separator: "-").first.map(String.init) ?? "" {
+        case "US", "AU": return (count, one ? "state" : "states")
+        case "CA": return (count, one ? "province" : "provinces")
+        default: return (count, one ? "region" : "regions")
+        }
+    }
+
+    public static func make(summary: TripShareSummary, style: ShareCardStyleID, unit: DistanceUnit, places: PlaceIndex?,
+                            startLabel: String? = nil, endLabel: String? = nil) -> ShareCardDisplay {
+        let elevation = summary.route
+            .flatMap { ElevationProfile.make(segments: $0, summit: summary.summit, unit: unit, tripDistanceMeters: summary.distanceMeters) }
+            .flatMap(ShareCardElevationShape.make)
+        let layout = ShareCardGeometry.map(style, hasElevation: elevation != nil)
+        var scene: MapScene?
+        if style.isMapCard, let places, summary.route?.contains(where: { !$0.points.isEmpty }) == true || summary.start != nil {
+            // The cards place their own area names, so the builder places none.
+            scene = try? MapSceneBuilder.build(input: MapSceneInput(summary: summary), places: places,
+                                               size: (ShareCardGeometry.width, layout.height),
+                                               insets: layout.insets, labels: layout.labels)
+        }
+        let altitudeUnit: ProfileUnit = unit == .miles ? .foot : .meter
+        let altitude = summary.summitAltitudeMeters.map { (altitudeUnit == .foot ? $0 / 0.3048 : $0).rounded() }
+        let count = placeCount(summary.places)
+
+        // The altitude chip would repeat the highest-point label on the map, so it only stands in when
+        // there is no second chip or no marker.
+        var chips: [Chip] = [.duration]
+        if let count, count.count >= 2 { chips.append(.places) }
+        if altitude != nil, chips.count < 2 || summary.summit == nil { chips.append(.altitude) }
+        var stats: [Stat] = [.distance, .hours]
+        if count != nil { stats.append(.places) }
+        if altitude != nil { stats.append(.summit) }
+
+        return ShareCardDisplay(
+            style: style, unit: unit, distance: unit.displayValue(meters: summary.distanceMeters),
+            movingSeconds: summary.movingTimeSeconds, title: title(summary.places), day: summary.day,
+            placeCount: count?.count, placeNoun: count?.noun, chips: chips, stats: stats,
+            crossedCodes: Set((summary.places.regions + summary.places.countries).map(\.code)).sorted(),
+            startLabel: startLabel, endLabel: endLabel, summitAltitude: altitude, altitudeUnit: altitudeUnit,
+            mainRoad: summary.mainRoad, mainRoadName: summary.mainRoad.map(TripDisplay.roadName),
+            summitName: summary.summit.flatMap(NamedSummit.name(at:)),
+            shift: ShareCardGeometry.shift(style, hasElevation: elevation != nil),
+            mapTop: layout.top, mapHeight: layout.height, scene: scene, elevation: elevation)
+    }
+}

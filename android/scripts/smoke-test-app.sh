@@ -34,6 +34,17 @@ tap_text "Continue"
 shot 1-drive 3
 adb shell am start -W --ez rp.importSample true -n "$pkg/$activity"
 shot 2-trip-detail 12
+# The share sheet: Night Highway, then Road Atlas, then the system share sheet with the picture.
+tap_text "Share trip card"
+shot 2b-share-night-highway 6
+tap_text "Road Atlas"
+shot 2c-share-road-atlas 4
+tap_text "Share"
+shot 2d-share-picture 4
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+tap_text "Done"
+sleep 2
 adb shell am start -W --es rp.tab alltrips -n "$pkg/$activity"
 shot 3-all-trips 4
 adb shell am start -W --es rp.tab you -n "$pkg/$activity"

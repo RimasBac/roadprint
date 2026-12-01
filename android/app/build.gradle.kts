@@ -72,6 +72,8 @@ android.sourceSets.getByName("main").res.srcDir(fontRes.get().asFile)
 val signAssets = layout.buildDirectory.dir("generated/signAssets")
 val copyRoadSigns = tasks.register<Sync>("copyRoadSigns") {
     from("../../Design/road-signs") { include("*.svg", "signs.json"); into("roadsigns") }
+    // The share-sheet style thumbnails (iOS App/Resources/ShareStyles).
+    from("../../App/Resources/ShareStyles") { include("*.jpg"); into("sharestyles") }
     into(signAssets)
 }
 android.sourceSets.getByName("main").assets.srcDir(signAssets.get().asFile)

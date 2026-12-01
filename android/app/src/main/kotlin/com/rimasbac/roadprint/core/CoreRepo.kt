@@ -200,6 +200,12 @@ object CoreRepo {
         if (ids.length() == 0) null else ids.getString(0)
     }.also { notifyChanged() }
 
+    /** The core's `ShareCardDisplay` for a map card, raw (the card renderer reads it directly). */
+    suspend fun shareCard(id: String, style: String, areaFormat: String): JSONObject {
+        val unit = unit()
+        return call { JSONObject(String(Core.shareCard(id, unit, style, areaFormat, java.util.TimeZone.getDefault().id))) }
+    }
+
     // MARK: your data (iOS ImportExportService)
 
     /** Writes `RoadPrint-YYYY-MM-DD.json` and `.gpx` into [dir] (emptied first). Throws if there are no trips. */

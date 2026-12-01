@@ -24,6 +24,7 @@ internal object Core {
     external fun delete(id: String)
     external fun importFile(file: ByteArray, name: String): ByteArray
     external fun defaultUnit(region: String): ByteArray
+    external fun shareCard(id: String, unit: String, style: String, areaFormat: String, timeZone: String): ByteArray
     external fun exportNames(): ByteArray
     external fun exportJSON(appVersion: String): ByteArray
     external fun exportGPX(): ByteArray
