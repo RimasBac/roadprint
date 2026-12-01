@@ -2,6 +2,19 @@ package com.rimasbac.roadprint.core
 
 import android.content.Context
 import android.util.Log
+import com.rimasbac.roadprint.core.contract.Contract
+import com.rimasbac.roadprint.core.contract.ExportNamesResponse
+import com.rimasbac.roadprint.core.contract.ImportFileResponse
+import com.rimasbac.roadprint.core.contract.ImportPreviewResponse
+import com.rimasbac.roadprint.core.contract.MainRoad
+import com.rimasbac.roadprint.core.contract.OpenResponse
+import com.rimasbac.roadprint.core.contract.OverviewResponse
+import com.rimasbac.roadprint.core.contract.ProfileDisplay
+import com.rimasbac.roadprint.core.contract.RecordingResponse
+import com.rimasbac.roadprint.core.contract.TripDetailDisplay
+import com.rimasbac.roadprint.core.contract.TripIdResponse
+import com.rimasbac.roadprint.core.contract.TripRowDisplay
+import com.rimasbac.roadprint.core.contract.raw
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -54,7 +67,8 @@ data class TripDetail(
 )
 
 /**
- * Kotlin's door to the shared core. One thread runs every core call, in order: the last GPS fix
+ * Kotlin's door to the shared core. Results are decoded strictly into the contract classes (core/contract) and
+ * mapped to the types the screens use; the card and My map results are still handed over raw. One thread runs every core call, in order: the last GPS fix
  * reaches the core before End, and blocking Swift calls never run on Swift's own threads.
  * Every call waits for [open].
  */
@@ -82,12 +96,16 @@ object CoreRepo {
         scope.launch {
             try {
                 fun asset(name: String) = appContext.assets.open(name).use { it.readBytes() }
-                val json = JSONObject(String(Core.open(appContext.filesDir.path, asset("places.rpgeo"), asset("roads.rpgeo"), asset("areas.rppl"))))
-                val r = json.optJSONObject("recovery")?.let {
-                    if (it.getString("kind") == "forgotToEnd") Recovery.ForgotToEnd(it.getDouble("stopSeconds")) else Recovery.Interrupted
+                val o = Contract.decode<OpenResponse>(
+                    Core.open(appContext.filesDir.path, asset("places.rpgeo"), asset("roads.rpgeo"), asset("areas.rppl")))
+                val r = o.recovery?.let {
+                    when (it.kind) {
+                        OpenResponse.Recovery.Kind.FORGOT_TO_END -> Recovery.ForgotToEnd(checkNotNull(it.stopSeconds))
+                        OpenResponse.Recovery.Kind.INTERRUPTED -> Recovery.Interrupted
+                    }
                 }
                 recovery.value = r
-                opened.complete(OpenResult(json.optBoolean("recording"), r))
+                opened.complete(OpenResult(o.recording, r))
             } catch (e: Throwable) {
                 Log.e(TAG, "Core.open failed", e)
                 opened.completeExceptionally(e)
@@ -127,25 +145,26 @@ object CoreRepo {
     // MARK: recording
 
     suspend fun start(): RecordingInfo = call {
-        val json = JSONObject(String(Core.start()))
-        RecordingInfo(json.getString("id"), json.getLong("startedAtMs"), 0)
+        val r = Contract.decode<RecordingResponse>(Core.start())
+        RecordingInfo(checkNotNull(r.id), checkNotNull(r.startedAtMs), 0)
     }
 
     suspend fun recording(): RecordingInfo? = call {
-        val json = JSONObject(String(Core.recording()))
-        if (!json.has("id")) null else RecordingInfo(json.getString("id"), json.getLong("startedAtMs"), json.optInt("points"))
+        val r = Contract.decode<RecordingResponse>(Core.recording())
+        if (r.id == null) null else RecordingInfo(r.id, checkNotNull(r.startedAtMs), r.points ?: 0)
     }
 
     suspend fun addFixes(fixes: JSONArray): Int = call { Core.addFixes(fixes.toString().toByteArray()) }
 
     suspend fun flush() = call { Core.flush() }
 
-    suspend fun end(atMs: Long): String = call { JSONObject(String(Core.end(atMs))).getString("id") }.also { notifyChanged() }
+    suspend fun end(atMs: Long): String = call { Contract.decode<TripIdResponse>(Core.end(atMs)).id }.also { notifyChanged() }
 
-    suspend fun endAtStop(): String = call { JSONObject(String(Core.endAtStop())).getString("id") }.also { recovery.value = null; notifyChanged() }
+    suspend fun endAtStop(): String =
+        call { Contract.decode<TripIdResponse>(Core.endAtStop()).id }.also { recovery.value = null; notifyChanged() }
 
     suspend fun endAtLastPoint(): String =
-        call { JSONObject(String(Core.endAtLastPoint())).getString("id") }.also { recovery.value = null; notifyChanged() }
+        call { Contract.decode<TripIdResponse>(Core.endAtLastPoint()).id }.also { recovery.value = null; notifyChanged() }
 
     fun keepRecording() { recovery.value = null }
 
@@ -154,19 +173,17 @@ object CoreRepo {
     suspend fun overview(): Overview {
         val unit = unit()
         return call {
-            val o = JSONObject(String(Core.overview(unit)))
-            Overview(o.getDouble("careerDistance"), o.getInt("trips"), o.getDouble("movingSeconds"))
+            val o = Contract.decode<OverviewResponse>(Core.overview(unit))
+            Overview(o.careerDistance, o.trips, o.movingSeconds)
         }
     }
 
     suspend fun list(): List<TripRow> {
         val unit = unit()
         return call {
-            val rows = JSONArray(String(Core.list(unit)))
-            (0 until rows.length()).map { i ->
-                val r = rows.getJSONObject(i)
-                TripRow(r.getString("id").lowercase(), r.getLong("startedAt"), r.getString("status"), r.getDouble("distance"),
-                    r.getDouble("distanceExact"), r.getDouble("movingSeconds"), road(r), strings(r.getJSONArray("placesLine")))
+            Contract.decode<List<TripRowDisplay>>(Core.list(unit)).map { r ->
+                TripRow(r.id.lowercase(), r.startedAt, r.status.raw(), r.distance, r.distanceExact, r.movingSeconds,
+                    road(r.mainRoad, r.mainRoadName), r.placesLine)
             }
         }
     }
@@ -174,21 +191,21 @@ object CoreRepo {
     suspend fun detail(id: String, widthDp: Double, heightDp: Double, areaFormat: String): TripDetail {
         val unit = unit()
         return call {
-            val d = JSONObject(String(Core.detail(id, unit, widthDp, heightDp, areaFormat)))
-            val c = d.getJSONObject("career")
+            val bytes = Core.detail(id, unit, widthDp, heightDp, areaFormat)
+            val d = Contract.decode<TripDetailDisplay>(bytes)
+            val c = d.career
             TripDetail(
-                id = d.getString("id").lowercase(), startedAtMs = d.getLong("startedAt"),
-                endedAtMs = if (d.has("endedAt") && !d.isNull("endedAt")) d.getLong("endedAt") else null,
-                status = d.getString("status"), distance = d.getDouble("distance"), distanceExact = d.getDouble("distanceExact"),
-                unit = unit, movingSeconds = d.getDouble("movingSeconds"), gapCount = d.getInt("gapCount"),
-                places = strings(d.getJSONArray("places")), headerPlaces = strings(d.getJSONArray("headerPlaces")),
-                placesLine = strings(d.getJSONArray("placesLine")), placesNoun = d.getString("placesNoun"), road = road(d),
-                summitAltitude = if (d.has("summitAltitude") && !d.isNull("summitAltitude")) d.getDouble("summitAltitude") else null,
-                summitName = d.optString("summitName").ifEmpty { null }, altitudeUnit = d.getString("altitudeUnit"),
-                scene = d.optJSONObject("scene"), hasMap = d.getBoolean("hasMap"), hasRouteLine = d.getBoolean("hasRouteLine"),
-                career = Career(c.getInt("total"), c.getInt("added"), c.getInt("remaining"), c.getBoolean("goalReached"),
-                    c.getDouble("beforeFraction").toFloat(), c.getDouble("afterFraction").toFloat()),
-                profile = d.optJSONObject("profile")?.let(::profile),
+                id = d.id.lowercase(), startedAtMs = d.startedAt, endedAtMs = d.endedAt,
+                status = d.status.raw(), distance = d.distance, distanceExact = d.distanceExact,
+                unit = unit, movingSeconds = d.movingSeconds, gapCount = d.gapCount,
+                places = d.places, headerPlaces = d.headerPlaces,
+                placesLine = d.placesLine, placesNoun = d.placesNoun.raw(), road = road(d.mainRoad, d.mainRoadName),
+                summitAltitude = d.summitAltitude, summitName = d.summitName?.ifEmpty { null }, altitudeUnit = d.altitudeUnit.raw(),
+                // MapCanvas still draws the scene from JSON: it gets the core's own text, checked by the decode above.
+                scene = if (d.scene == null) null else JSONObject(String(bytes)).optJSONObject("scene"),
+                hasMap = d.hasMap, hasRouteLine = d.hasRouteLine,
+                career = Career(c.total, c.added, c.remaining, c.goalReached, c.beforeFraction.toFloat(), c.afterFraction.toFloat()),
+                profile = d.profile?.let(::profile),
             )
         }
     }
@@ -197,8 +214,7 @@ object CoreRepo {
 
     /** Imports a GPX or RoadPrint JSON file; returns the first new trip's ID, or null if it was already here. */
     suspend fun importFile(bytes: ByteArray, name: String): String? = call {
-        val ids = JSONObject(String(Core.importFile(bytes, name))).getJSONArray("ids")
-        if (ids.length() == 0) null else ids.getString(0)
+        Contract.decode<ImportFileResponse>(Core.importFile(bytes, name)).ids.firstOrNull()
     }.also { notifyChanged() }
 
     /** The core's `ShareCardDisplay` for a map card, raw (the card renderer reads it directly). */
@@ -241,23 +257,24 @@ object CoreRepo {
 
     /** Writes `RoadPrint-YYYY-MM-DD.json` and `.gpx` into [dir] (emptied first). Throws if there are no trips. */
     suspend fun exportFiles(dir: java.io.File, appVersion: String): List<java.io.File> = call {
-        val names = JSONObject(String(Core.exportNames()))
+        val names = Contract.decode<ExportNamesResponse>(Core.exportNames())
         val json = Core.exportJSON(appVersion)
         val gpx = Core.exportGPX()
         dir.deleteRecursively()
         dir.mkdirs()
-        listOf(java.io.File(dir, names.getString("json")).apply { writeBytes(json) },
-            java.io.File(dir, names.getString("gpx")).apply { writeBytes(gpx) })
+        listOf(java.io.File(dir, names.json).apply { writeBytes(json) },
+            java.io.File(dir, names.gpx).apply { writeBytes(gpx) })
     }
 
     suspend fun importPreview(bytes: ByteArray, name: String): ImportPreview = call {
-        val o = try {
-            JSONObject(String(Core.importPreview(bytes, name)))
+        val result = try {
+            Core.importPreview(bytes, name)
         } catch (e: RuntimeException) {
             val m = e.message.orEmpty()
             throw if (m.startsWith("import:")) ImportFailure(m.removePrefix("import:")) else e
         }
-        ImportPreview(o.getInt("found"), o.getInt("alreadyHere"), o.getInt("importCount"), o.getInt("noTimes"), o.getInt("tooShort"), o.getInt("recording"))
+        val o = Contract.decode<ImportPreviewResponse>(result)
+        ImportPreview(o.found, o.alreadyHere, o.importCount, o.noTimes, o.tooShort, o.recording)
     }
 
     suspend fun applyImport(): Int = call { Core.applyImport() }.also { notifyChanged() }
@@ -266,23 +283,16 @@ object CoreRepo {
 
     suspend fun deleteAll() = call { Core.deleteAll() }.also { notifyChanged() }
 
-    private fun road(o: JSONObject): Road? {
-        val r = o.optJSONObject("mainRoad") ?: return null
-        return Road(r.getString("network"), r.getString("ref"), o.optString("mainRoadName").ifEmpty { r.getString("ref") })
-    }
+    private fun road(road: MainRoad?, name: String?): Road? =
+        road?.let { Road(it.network.raw(), it.ref, name?.ifEmpty { null } ?: it.ref) }
 
-    private fun profile(p: JSONObject): Profile {
-        fun point(o: JSONObject) = ProfilePoint(o.getDouble("distance"), o.getDouble("altitude"))
-        fun ticks(a: JSONArray) = (0 until a.length()).map { a.getJSONObject(it) }
-            .map { ProfileTick(it.getDouble("value"), it.getString("unit"), it.getBoolean("isThousands")) }
-        val series = p.getJSONArray("series")
+    private fun profile(p: ProfileDisplay): Profile {
+        fun point(o: ProfileDisplay.Point) = ProfilePoint(o.distance, o.altitude)
+        fun ticks(a: List<ProfileDisplay.Tick>) = a.map { ProfileTick(it.value, it.unit.raw(), it.isThousands) }
         return Profile(
-            series = (0 until series.length()).map { s -> series.getJSONArray(s).let { a -> (0 until a.length()).map { point(a.getJSONObject(it)) } } },
-            summit = point(p.getJSONObject("summit")), totalDistance = p.getDouble("totalDistance"),
-            yMin = p.getDouble("yMin"), yMax = p.getDouble("yMax"), xTicks = ticks(p.getJSONArray("xTicks")),
-            yTicks = ticks(p.getJSONArray("yTicks")), distanceUnit = p.getString("distanceUnit"), altitudeUnit = p.getString("altitudeUnit"),
+            series = p.series.map { it.map(::point) }, summit = point(p.summit), totalDistance = p.totalDistance,
+            yMin = p.yMin, yMax = p.yMax, xTicks = ticks(p.xTicks), yTicks = ticks(p.yTicks),
+            distanceUnit = p.distanceUnit.raw(), altitudeUnit = p.altitudeUnit.raw(),
         )
     }
-
-    private fun strings(array: JSONArray) = (0 until array.length()).map { array.getString(it) }
 }

@@ -1,6 +1,8 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    // Typed core results (core/contract), checked against android/contract/fixtures.
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 android {
@@ -36,6 +38,8 @@ android {
         getByName("main").assets.srcDirs("../../RoadPrintCore/Sources/RoadPrintCore/Resources")
         // The sample trip for "Add sample trip" (debug only; CI copies it here).
         getByName("debug").assets.srcDirs("src/debug/sampleAssets")
+        // The core contract fixtures (android/contract/fixtures) for the JVM unit tests.
+        getByName("test").resources.srcDirs("../contract")
     }
 
     packaging {
@@ -98,4 +102,10 @@ dependencies {
     implementation("com.caverock:androidsvg-aar:1.4")
     // Privacy policy and Support open in an in-app browser tab, as iOS uses SFSafariViewController (AndroidX, Apache 2.0).
     implementation("androidx.browser:browser:1.8.0")
+    // Decodes the core's JSON into typed classes (core/contract) and fails on any field the two sides disagree on
+    // (ADR 0009 §3.2); JetBrains, Apache 2.0, the official Kotlin serialization runtime.
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+
+    // JVM unit tests (the contract fixtures); Eclipse Public License 1.0, test only.
+    testImplementation("junit:junit:4.13.2")
 }
