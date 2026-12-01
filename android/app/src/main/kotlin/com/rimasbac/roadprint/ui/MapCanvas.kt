@@ -105,7 +105,7 @@ fun MapCanvas(
             }
             "summit" -> scene.optJSONObject("summit")?.let { s -> drawSummit(pt(s.getJSONObject("position")), p.text, if (p.summitOutlineOnBackground) p.background else p.land) }
             "labels" -> {
-                val regionStyle = Tokens.Type.regionLabel.style().copy(color = p.textSecondary.copy(alpha = Tokens.Opacity.regionLabel), fontSize = Tokens.Type.regionLabel.size.sp)
+                val regionStyle = Tokens.Type.regionLabel.style().copy(color = p.textSecondary.copy(alpha = Tokens.Opacity.regionLabel), fontSize = (Tokens.Type.regionLabel.size / fontScale).sp)
                 val labels = scene.optJSONArray("regionLabels") ?: JSONArray()
                 for (j in 0 until labels.length()) {
                     val l = labels.getJSONObject(j)

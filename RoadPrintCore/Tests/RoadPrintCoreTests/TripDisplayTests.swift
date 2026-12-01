@@ -34,7 +34,7 @@ private func processedI80() throws -> Trip {
     #expect(km.summitAltitude == summitMeters.rounded())
     let mi = TripDisplay.detail(trip, unit: .miles, places: nil, size: (390, 460))
     #expect(mi.altitudeUnit == .foot)
-    #expect(mi.summitAltitude == (summitMeters / 0.3048).rounded())
+    #expect(mi.summitAltitude == (summitMeters.rounded() / 0.3048).rounded())
     #expect(mi.scene == nil)   // no place index, no scene
 }
 

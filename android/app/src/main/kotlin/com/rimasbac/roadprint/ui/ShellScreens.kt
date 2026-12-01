@@ -1,5 +1,6 @@
 package com.rimasbac.roadprint.ui
 
+import androidx.compose.foundation.layout.width
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -191,14 +192,15 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
         Section(stringResource(R.string.trips)) {
             SettingsRow(stringResource(R.string.all_trips), onClick = onAllTrips) {
                 TokenText(Format.grouped(overview?.trips ?: 0), Tokens.Type.body, p.textSecondary)
-                TokenText("  ›", Tokens.Type.statLabel, p.textSecondary)
+                Spacer(Modifier.width(Tokens.Space.s.dp))
+                Chevron()
             }
         }
         Section(stringResource(R.string.your_data)) {
             SettingsRow(stringResource(R.string.export_all), enabled = hasTrips && !busy,
-                onClick = { scope.launch { busy = true; YourData.export(context); busy = false } })
+                onClick = { scope.launch { busy = true; YourData.export(context); busy = false } }) { Chevron() }
             RowDivider()
-            SettingsRow(stringResource(R.string.import_trips), enabled = !busy, onClick = { picker.launch(YourData.pickerTypes) })
+            SettingsRow(stringResource(R.string.import_trips), enabled = !busy, onClick = { picker.launch(YourData.pickerTypes) }) { Chevron() }
         }
         Section(stringResource(R.string.settings)) {
             Box {
@@ -219,6 +221,8 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
             }
             SettingsRow(stringResource(R.string.location_access), onClick = { openAppSettings(context) }) {
                 TokenText(stringResource(access), Tokens.Type.body, p.textSecondary)
+                Spacer(Modifier.width(Tokens.Space.s.dp))
+                Chevron()
             }
         }
         Section(stringResource(R.string.about_privacy)) {
@@ -232,13 +236,13 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
             RowDivider()
             val canDelete = !isRecording && !busy
             SettingsRow(stringResource(R.string.delete_all_data), labelColor = p.accentText, enabled = canDelete,
-                onClick = { confirmDeleteAll = true })
+                onClick = { confirmDeleteAll = true }) { Chevron() }
             RowDivider()
             SettingsRow(stringResource(R.string.version)) {
                 TokenText("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", Tokens.Type.body, p.textSecondary)
             }
             RowDivider()
-            SettingsRow(stringResource(R.string.credits), onClick = onCredits) { TokenText("›", Tokens.Type.statLabel, p.textSecondary) }
+            SettingsRow(stringResource(R.string.credits), onClick = onCredits) { Chevron() }
             if (BuildConfig.DEBUG && Samples.available(context)) {
                 RowDivider()
                 SettingsRow(stringResource(R.string.debug_add_sample), onClick = {
@@ -284,6 +288,17 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
             text = { Text(stringResource(R.string.delete_all_failed)) },
             confirmButton = { TextButton(onClick = { deleteAllFailed = false }) { Text(stringResource(R.string.ok)) } },
         )
+    }
+}
+
+/** iOS chevron.right in statLabel, secondary. */
+@Composable
+fun Chevron() {
+    val color = LocalPalette.current.textSecondary
+    Canvas(Modifier.size(7.dp, 12.dp)) {
+        drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(size.width * 0.15f, 0f); lineTo(size.width * 0.85f, size.height / 2); lineTo(size.width * 0.15f, size.height) },
+            color, style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }
 

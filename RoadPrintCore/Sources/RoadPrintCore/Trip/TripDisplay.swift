@@ -154,7 +154,8 @@ public enum TripDisplay {
         let names = TripPlaceSummary.names(trip.places)
         let tripStats = Self.stats(trip)
         let altitudeUnit: ProfileUnit = unit == .miles ? .foot : .meter
-        let summit = trip.route?.summit?.altitude.map { (altitudeUnit == .foot ? $0 / 0.3048 : $0).rounded() }
+        // Whole metres first, then feet (iOS TripMapView.altitudeText): one number on every screen and card.
+        let summit = trip.route?.summit?.altitude.map { (altitudeUnit == .foot ? $0.rounded() / 0.3048 : $0.rounded()).rounded() }
         var scene: MapScene?
         if let places, let segments = trip.route?.segments, !segments.isEmpty {
             let route = trip.route

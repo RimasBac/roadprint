@@ -86,6 +86,7 @@
     <string name="highest_point">Highest point</string>
     <string name="highest_point_line">Highest point · %1$s · %2$s %3$s</string>
     <string name="more">More</string>
+    <string name="back">Back</string>
     <string name="delete_trip">Delete trip</string>
     <string name="delete_trip_title">Delete this trip?</string>
     <string name="delete_trip_message">It will be removed from this phone. This can\'t be undone.</string>

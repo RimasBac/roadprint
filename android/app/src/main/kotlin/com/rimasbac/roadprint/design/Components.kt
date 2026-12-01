@@ -53,13 +53,17 @@ private fun RPButton(label: String, primary: Boolean, enabled: Boolean, modifier
     val p = LocalPalette.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.97f else 1f,
+        androidx.compose.animation.core.tween(150), label = "press scale")
+    val pressAlpha by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.85f else 1f,
+        androidx.compose.animation.core.tween(150), label = "press alpha")
     val shape = RoundedCornerShape(Tokens.Radius.button.dp)
     Box(
         modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = Tokens.Size.buttonHeight.dp)
-            .scale(if (pressed) 0.97f else 1f)
-            .alpha(if (!enabled) Tokens.Opacity.disabled else if (pressed) 0.85f else 1f)
+            .scale(scale)
+            .alpha(if (!enabled) Tokens.Opacity.disabled else pressAlpha)
             .background(if (primary) p.buttonPrimary else p.card, shape)
             .then(if (!primary && p.cardBorder) Modifier.border(BorderStroke(1.dp, p.border), shape) else Modifier)
             .clickable(interactionSource = source, indication = null, enabled = enabled, onClick = onClick)

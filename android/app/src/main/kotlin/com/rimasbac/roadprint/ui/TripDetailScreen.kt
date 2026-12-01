@@ -96,7 +96,10 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
         if (!summary) {
             NavBar(detail?.let { Format.dateTime(it.startedAtMs) } ?: "", onClose) {
                 Box {
-                    TextButton(onClick = { menu = true }) { Text("⋯", color = p.accentText, style = Tokens.Type.screenTitle.style()) }
+                    val moreLabel = stringResource(R.string.more)
+                    TextButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = moreLabel }) {
+                        Text("⋯", color = p.accentText, style = Tokens.Type.screenTitle.style())
+                    }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.delete_trip), color = p.accentText) },
                             onClick = { menu = false; confirmDelete = true })
@@ -116,7 +119,9 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
                 if (summary && d != null) SummaryHeader(d, onClose)
                 when {
                     d == null && missing -> MissingState(summary, onRetry = { attempt++ }, onDone = onClose)
-                    d == null -> if (showLoading) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                    d == null -> if (showLoading) Column(Modifier.fillMaxWidth().padding(top = Tokens.Space.xxl.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
+                        androidx.compose.material3.CircularProgressIndicator(color = p.textSecondary)
                         TokenText(stringResource(R.string.loading_trip), Tokens.Type.body, p.textSecondary)
                     }
                     else -> {

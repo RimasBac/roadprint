@@ -1,5 +1,6 @@
 package com.rimasbac.roadprint.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -86,8 +87,10 @@ class MainActivity : ComponentActivity() {
         }
         storageError?.let { StorageUnavailableScreen(it); return }
         if (!ready) {
-            if (showLoading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                TokenText(stringResource(R.string.loading_trips), Tokens.Type.body)
+            if (showLoading) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.material3.CircularProgressIndicator(color = p.textSecondary)
+                TokenText(stringResource(R.string.loading_trips), Tokens.Type.body, p.textSecondary)
             }
             return
         }
@@ -140,7 +143,13 @@ class MainActivity : ComponentActivity() {
                         NavigationBarItem(
                             selected = tab == t,
                             onClick = { if (tab == t) stacks.getValue(t).clear(); tab = t },
-                            icon = {},
+                            icon = {
+                                com.rimasbac.roadprint.design.TabGlyph(when (t) {
+                                    Tab.Drive -> com.rimasbac.roadprint.design.TabIcon.Drive
+                                    Tab.Map -> com.rimasbac.roadprint.design.TabIcon.Map
+                                    Tab.You -> com.rimasbac.roadprint.design.TabIcon.You
+                                }, if (tab == t) p.accentText else p.textSecondary)
+                            },
                             label = { Text(stringResource(when (t) { Tab.Drive -> R.string.tab_drive; Tab.Map -> R.string.tab_map; Tab.You -> R.string.tab_you })) },
                             colors = NavigationBarItemDefaults.colors(selectedTextColor = p.accentText, unselectedTextColor = p.textSecondary,
                                 indicatorColor = p.land),

@@ -55,14 +55,18 @@ fun ElevationChart(profile: Profile) {
 
     RPCard {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
+            // iOS ViewThatFits: title and detail on one row, the detail below when they don't fit.
+            FitRow {
                 SectionTitle(stringResource(R.string.elevation))
                 val s = scrub
                 if (s == null) {
-                    TokenText(stringResource(R.string.highest_point_line, Format.altitude(context, profile.summit.altitude, profile.altitudeUnit),
-                        distWord, Math.round(profile.summit.distance).toString()), Tokens.Type.axis, p.textSecondary, maxLines = 1)
+                    // The summit as everywhere else: whole metres first, then feet.
+                    val summitValue = if (profile.altitudeUnit == "foot") Math.round(profile.summit.altitude * 0.3048) / 0.3048 else profile.summit.altitude
+                    TokenText(stringResource(R.string.highest_point_line, Format.altitude(context, summitValue, profile.altitudeUnit),
+                        distWord, Format.grouped(Math.round(profile.summit.distance).toInt())), Tokens.Type.axis, p.textSecondary, maxLines = 1)
                 } else {
-                    TokenText("${Math.round(s.distance)} $distSym · ${Format.altitude(context, s.altitude, profile.altitudeUnit)}", Tokens.Type.axis, p.text, maxLines = 1)
+                    TokenText("${Format.grouped(Math.round(s.distance).toInt())} $distSym · ${Format.altitude(context, s.altitude, profile.altitudeUnit)}",
+                        Tokens.Type.axis, p.text, maxLines = 1)
                 }
             }
             val baseline = profile.yTicks.firstOrNull()?.value ?: profile.yMin
@@ -124,6 +128,33 @@ fun ElevationChart(profile: Profile) {
                     drawLine(p.text.copy(alpha = Tokens.Opacity.scrubRule), Offset(sx, 0f), Offset(sx, plotH), strokeWidth = 1f)
                     drawCircle(p.route, (Tokens.Size.chartDot / 2).dp.toPx(), Offset(sx, y(s.altitude)))
                 }
+            }
+        }
+    }
+}
+
+/** Two children on one row (the second at the trailing edge, 8 dp apart), or stacked 4 dp apart when they don't fit. */
+@Composable
+private fun FitRow(content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val placeables = measurables.map { it.measure(loose) }
+        val first = placeables.getOrNull(0)
+        val second = placeables.getOrNull(1)
+        val gap = 8.dp.roundToPx()
+        if (first == null || second == null) {
+            layout(constraints.maxWidth, first?.height ?: 0) { first?.place(0, 0) }
+        } else if (first.width + gap + second.width <= constraints.maxWidth) {
+            val height = maxOf(first.height, second.height)
+            layout(constraints.maxWidth, height) {
+                first.place(0, height - first.height)
+                second.place(constraints.maxWidth - second.width, height - second.height)
+            }
+        } else {
+            val stack = 4.dp.roundToPx()
+            layout(constraints.maxWidth, first.height + stack + second.height) {
+                first.place(0, 0)
+                second.place(0, first.height + stack)
             }
         }
     }

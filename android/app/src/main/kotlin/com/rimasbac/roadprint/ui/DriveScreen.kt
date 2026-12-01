@@ -1,5 +1,7 @@
 package com.rimasbac.roadprint.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -272,7 +274,8 @@ fun AllTripsScreen(onOpenTrip: (String) -> Unit, onBack: () -> Unit) {
 fun NavBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
     val p = LocalPalette.current
     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
+        val backLabel = stringResource(R.string.back)
+        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart).semantics { contentDescription = backLabel }) {
             Text("‹", color = p.accentText, style = Tokens.Type.screenTitle.style())
         }
         TokenText(title, Tokens.Type.button, modifier = Modifier.align(Alignment.Center), maxLines = 1)
