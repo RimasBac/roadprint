@@ -87,6 +87,7 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
     }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        CoreRepo.locationAsked = true
         located = hasAnyLocation(context)
         when {
             granted[Manifest.permission.ACCESS_FINE_LOCATION] == true -> RecordingService.send(context, RecordingService.ACTION_START)

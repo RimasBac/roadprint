@@ -42,8 +42,15 @@ func string(_ env: Env, _ value: jstring?) -> String {
 
 func fail(_ env: Env, _ error: Error) {
     guard let jni = env.pointee?.pointee, let cls = jni.FindClass!(env, "java/lang/RuntimeException") else { return }
-    // Import errors carry the user-facing alert text (core ImportError.message).
-    let message = (error as? ImportError)?.message ?? String(describing: error)
+    // Import errors become keys ("import:corrupt"); the app maps them to its own strings.
+    let message: String
+    switch error as? ImportError {
+    case .newerVersion?: message = "import:newerVersion"
+    case .notARoadPrintFile?: message = "import:notARoadPrintFile"
+    case .corrupt?: message = "import:corrupt"
+    case .empty?: message = "import:empty"
+    case nil: message = String(describing: error)
+    }
     _ = jni.ThrowNew!(env, cls, message)
 }
 

@@ -1,6 +1,12 @@
 package com.rimasbac.roadprint.ui
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.rimasbac.roadprint.recording.Recording
+import com.rimasbac.roadprint.recording.RecordingState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -124,7 +130,7 @@ fun RecoverySheet(recovery: Recovery, onOpenTrip: (String) -> Unit) {
     }
 }
 
-/** The You tab (iOS YouView). Pro, Your data and sync rows arrive with batches B3 and B6. */
+/** The You tab (iOS YouView). The Pro section arrives with batch B6; iCloud sync has no Android twin. */
 @Composable
 fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String) -> Unit) {
     val context = LocalContext.current
@@ -135,6 +141,18 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
     var unit by remember { mutableStateOf("km") }
     var unitMenu by remember { mutableStateOf(false) }
     LaunchedEffect(changed) { unit = CoreRepo.unit(); overview = runCatching { CoreRepo.overview() }.getOrNull() }
+    LaunchedEffect(Unit) { YourData.clearExports(context) }
+    val recording by RecordingState.flow.collectAsState()
+    val importPreview by YourData.preview.collectAsState()
+    val dataError by YourData.error.collectAsState()
+    var busy by remember { mutableStateOf(false) }
+    var confirmDeleteAll by remember { mutableStateOf(false) }
+    var deleteAllFailed by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { busy = true; YourData.read(context, uri); busy = false }
+    }
+    val isRecording = recording is Recording.Active || recording is Recording.Starting || recording is Recording.Ending
+    val hasTrips = (overview?.trips ?: 0) > 0
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 28.dp),
@@ -158,6 +176,12 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
                 TokenText("  ›", Tokens.Type.statLabel, p.textSecondary)
             }
         }
+        Section(stringResource(R.string.your_data)) {
+            SettingsRow(stringResource(R.string.export_all), enabled = hasTrips && !busy,
+                onClick = { scope.launch { busy = true; YourData.export(context); busy = false } })
+            RowDivider()
+            SettingsRow(stringResource(R.string.import_trips), enabled = !busy, onClick = { picker.launch(YourData.pickerTypes) })
+        }
         Section(stringResource(R.string.settings)) {
             Box {
                 SettingsRow(stringResource(R.string.units), onClick = { unitMenu = true }) {
@@ -172,6 +196,7 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
             val access = when {
                 hasFineLocation(context) -> R.string.location_on
                 hasAnyLocation(context) -> R.string.location_approximate
+                CoreRepo.locationAsked -> R.string.location_off
                 else -> R.string.location_not_asked
             }
             SettingsRow(stringResource(R.string.location_access), onClick = { openAppSettings(context) }) {
@@ -179,6 +204,18 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
             }
         }
         Section(stringResource(R.string.about_privacy)) {
+            SettingsRow(stringResource(R.string.privacy_policy), onClick = { YourData.open(context, YourData.PRIVACY_URL) }) {
+                TokenText("›", Tokens.Type.statLabel, p.textSecondary)
+            }
+            RowDivider()
+            SettingsRow(stringResource(R.string.support), onClick = { YourData.open(context, YourData.SUPPORT_URL) }) {
+                TokenText("›", Tokens.Type.statLabel, p.textSecondary)
+            }
+            RowDivider()
+            val canDelete = !isRecording && !busy
+            SettingsRow(stringResource(R.string.delete_all_data), labelColor = p.accentText, enabled = canDelete,
+                onClick = { confirmDeleteAll = true })
+            RowDivider()
             SettingsRow(stringResource(R.string.version)) {
                 TokenText("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", Tokens.Type.body, p.textSecondary)
             }
@@ -192,6 +229,42 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
             }
             TokenText(stringResource(R.string.driving_rule), Tokens.Type.body, p.textSecondary, Modifier.padding(Tokens.Space.l.dp))
         }
+    }
+
+    importPreview?.let { preview ->
+        ImportPreviewSheet(preview, busy,
+            onImport = { scope.launch { busy = true; YourData.apply(); busy = false } },
+            onCancel = { scope.launch { YourData.cancel() } })
+    }
+    if (dataError != null && importPreview == null) {
+        AlertDialog(
+            onDismissRequest = { YourData.error.value = null },
+            title = { Text(stringResource(R.string.couldnt_finish)) },
+            text = { Text(stringResource(dataError!!)) },
+            confirmButton = { TextButton(onClick = { YourData.error.value = null }) { Text(stringResource(R.string.ok)) } },
+        )
+    }
+    if (confirmDeleteAll) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteAll = false },
+            title = { Text(stringResource(R.string.delete_all_title)) },
+            text = { Text(stringResource(R.string.delete_all_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDeleteAll = false
+                    scope.launch { busy = true; deleteAllFailed = runCatching { CoreRepo.deleteAll() }.isFailure; busy = false }
+                }) { Text(stringResource(R.string.delete_all_data), color = p.accentText) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteAll = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (deleteAllFailed) {
+        AlertDialog(
+            onDismissRequest = { deleteAllFailed = false },
+            title = { Text(stringResource(R.string.something_went_wrong)) },
+            text = { Text(stringResource(R.string.delete_all_failed)) },
+            confirmButton = { TextButton(onClick = { deleteAllFailed = false }) { Text(stringResource(R.string.ok)) } },
+        )
     }
 }
 

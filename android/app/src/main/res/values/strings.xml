@@ -121,4 +121,32 @@
     <string name="credits_fonts">Fonts</string>
     <string name="credits_fonts_text">Inter by the Inter Project Authors and Barlow Condensed by Jeremy Tribby, under the SIL Open Font License 1.1.</string>
     <string name="debug_add_sample">Add sample trip (debug)</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="support">Support</string>
+    <string name="delete_all_data">Delete all data</string>
+    <string name="delete_all_title">Delete all data?</string>
+    <string name="delete_all_message">All trips will be deleted from this phone. This can’t be undone.</string>
+    <string name="delete_all_failed">RoadPrint couldn’t delete all trips. Try again.</string>
+
+    <!-- Your data (import and export) -->
+    <string name="your_data">Your data</string>
+    <string name="export_all">Export all trips</string>
+    <string name="import_trips">Import trips</string>
+    <string name="import_button">Import</string>
+    <string name="import_found">%1$d trips found</string>
+    <string name="import_already_here">%1$d already here</string>
+    <string name="import_will_add">%1$d will be added</string>
+    <string name="import_no_times">%1$d tracks have no times. To restore, choose the .json file</string>
+    <string name="import_too_short">%1$d tracks are too short to import</string>
+    <string name="import_unfinished">%1$d unfinished trips skipped</string>
+    <string name="couldnt_finish">Couldn't finish</string>
+    <string name="export_none">There are no trips to export yet.</string>
+    <string name="export_no_space">Your phone is out of space. Free some up and try again.</string>
+    <string name="export_failed">RoadPrint could not write the export files. Try again.</string>
+    <string name="read_failed">RoadPrint could not open that file.</string>
+    <string name="import_save_failed">RoadPrint could not save the imported trips. Nothing was lost. Try again.</string>
+    <string name="import_newer_version">This file was made by a newer RoadPrint. Update the app to open it.</string>
+    <string name="import_not_roadprint">This isn't a RoadPrint or GPX file.</string>
+    <string name="import_corrupt">This file is damaged and can't be read.</string>
+    <string name="import_empty">There are no trips in this file.</string>
 </resources>

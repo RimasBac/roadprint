@@ -38,6 +38,15 @@ adb shell am start -W --es rp.tab alltrips -n "$pkg/$activity"
 shot 3-all-trips 4
 adb shell am start -W --es rp.tab you -n "$pkg/$activity"
 shot 4-you 3
+# Import preview of the sample, which is already here (nothing to add), then the export share sheet.
+adb shell am start -W --es rp.tab you --ez rp.previewSample true -n "$pkg/$activity"
+shot 4b-import-preview 4
+tap_text "Cancel"
+sleep 2
+tap_text "Export all trips"
+shot 4c-export-share 4
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 
 # Record a short drive: tap Start Trip, feed GPS fixes about 110 m apart every 3 s (about 130 km/h),
 # tap End Trip, and check that the trips list grows from 1 to 2.

@@ -26,6 +26,12 @@ data class RecordingInfo(val id: String, val startedAtMs: Long, val points: Int)
 data class Overview(val careerDistance: Double, val trips: Int, val movingSeconds: Double)
 data class Road(val network: String, val ref: String, val name: String)
 
+/** What importing a file would do (iOS import preview sheet). */
+data class ImportPreview(val found: Int, val alreadyHere: Int, val importCount: Int, val noTimes: Int, val tooShort: Int, val recording: Int)
+
+/** The core refused the file: `key` is newerVersion, notARoadPrintFile, corrupt or empty (core ImportError). */
+class ImportFailure(val key: String) : Exception(key)
+
 data class TripRow(
     val id: String, val startedAtMs: Long, val status: String, val distance: Double, val distanceExact: Double,
     val movingSeconds: Double, val road: Road?, val placesLine: List<String>,
@@ -108,6 +114,11 @@ object CoreRepo {
         notifyChanged()
     }
 
+    /** True once the location prompt has been shown, so You can say "Off" instead of "Not asked yet". */
+    var locationAsked: Boolean
+        get() = prefs.getBoolean("locationAsked", false)
+        set(value) = prefs.edit().putBoolean("locationAsked", value).apply()
+
     var didCompleteFirstLaunch: Boolean
         get() = prefs.getBoolean("didCompleteFirstLaunch", false)
         set(value) = prefs.edit().putBoolean("didCompleteFirstLaunch", value).apply()
@@ -188,6 +199,35 @@ object CoreRepo {
         val ids = JSONObject(String(Core.importFile(bytes, name))).getJSONArray("ids")
         if (ids.length() == 0) null else ids.getString(0)
     }.also { notifyChanged() }
+
+    // MARK: your data (iOS ImportExportService)
+
+    /** Writes `RoadPrint-YYYY-MM-DD.json` and `.gpx` into [dir] (emptied first). Throws if there are no trips. */
+    suspend fun exportFiles(dir: java.io.File, appVersion: String): List<java.io.File> = call {
+        val names = JSONObject(String(Core.exportNames()))
+        val json = Core.exportJSON(appVersion)
+        val gpx = Core.exportGPX()
+        dir.deleteRecursively()
+        dir.mkdirs()
+        listOf(java.io.File(dir, names.getString("json")).apply { writeBytes(json) },
+            java.io.File(dir, names.getString("gpx")).apply { writeBytes(gpx) })
+    }
+
+    suspend fun importPreview(bytes: ByteArray, name: String): ImportPreview = call {
+        val o = try {
+            JSONObject(String(Core.importPreview(bytes, name)))
+        } catch (e: RuntimeException) {
+            val m = e.message.orEmpty()
+            throw if (m.startsWith("import:")) ImportFailure(m.removePrefix("import:")) else e
+        }
+        ImportPreview(o.getInt("found"), o.getInt("alreadyHere"), o.getInt("importCount"), o.getInt("noTimes"), o.getInt("tooShort"), o.getInt("recording"))
+    }
+
+    suspend fun applyImport(): Int = call { Core.applyImport() }.also { notifyChanged() }
+
+    suspend fun cancelImport() = call { Core.cancelImport() }
+
+    suspend fun deleteAll() = call { Core.deleteAll() }.also { notifyChanged() }
 
     private fun road(o: JSONObject): Road? {
         val r = o.optJSONObject("mainRoad") ?: return null
