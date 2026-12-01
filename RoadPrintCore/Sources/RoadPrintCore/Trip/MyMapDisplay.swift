@@ -309,3 +309,77 @@ public struct MyMapDisplay: Sendable, Codable, Equatable {
             aspect: aspect, heat: heat, maxCount: maxCount, legendMax: MyMapRules.legendMax(maxCount))
     }
 }
+
+/// The "Share my map" card (iOS App/Share/MyMapCard.swift): the shown trips' network on the night map, the
+/// total, the busiest road and which region codes to label. Always the night palette.
+public struct MyMapCardDisplay: Sendable, Codable, Equatable {
+    /// 0–1100 px; the network in the box (72, 340)–(1008, 840) px.
+    public static let mapHeight = 366.67
+    public static let mapInsets = ViewportInsets(top: 91.3, left: 2, bottom: 64.7, right: 2)
+    /// The card's label rules, closer to the lines: a busy network covers the driven countries.
+    public static var mapLabels: MapLabelRules {
+        var rules = ShareCardGeometry.cardLabels(height: mapHeight, band: true)
+        rules.regionRouteClearance = 14
+        return rules
+    }
+
+    /// A region code to draw and how bright: 0.42 where the driver has been, 0.22 next to it.
+    public struct Label: Sendable, Codable, Equatable {
+        public var text: String
+        public var bounds: MapRect
+        public var opacity: Double
+    }
+
+    public var unit: DistanceUnit
+    /// The total in the display unit (`DistanceUnit.displayValue`).
+    public var distance: Double
+    public var tripCount: Int
+    public var placeCount: Int?
+    public var placeNoun: String?
+    public var topRoad: MyMapDisplay.TopRoadRow?
+    public var mapHeight: Double
+    public var heat: HeatScene?
+    public var labels: [Label]
+
+    /// Only the places the driver has been and the places next to them; "next to" means their outlines'
+    /// boxes touch (after growing the driven ones by 2 pt).
+    public static func labels(_ scene: MapScene, crossed: Set<String>) -> [Label] {
+        var boxes: [String: (minX: Double, minY: Double, maxX: Double, maxY: Double)] = [:]
+        for outline in scene.outlines {
+            var box = boxes[outline.place.code] ?? (.infinity, .infinity, -.infinity, -.infinity)
+            for ring in outline.rings {
+                for p in ring { box = (min(box.minX, p.x), min(box.minY, p.y), max(box.maxX, p.x), max(box.maxY, p.y)) }
+            }
+            boxes[outline.place.code] = box
+        }
+        let driven = crossed.compactMap { boxes[$0] }.filter { $0.minX.isFinite }.map { ($0.minX - 2, $0.minY - 2, $0.maxX + 2, $0.maxY + 2) }
+        return scene.regionLabels.compactMap { label in
+            guard let code = label.placeCode else { return nil }
+            if crossed.contains(code) { return Label(text: label.text, bounds: label.bounds, opacity: 0.42) }
+            guard let box = boxes[code], box.minX.isFinite,
+                  driven.contains(where: { $0.0 <= box.maxX && box.minX <= $0.2 && $0.1 <= box.maxY && box.minY <= $0.3 }) else { return nil }
+            return Label(text: label.text, bounds: label.bounds, opacity: 0.22)
+        }
+    }
+
+    public static func make(trips stored: [HeatTripInfo], filter requested: HeatMapFilter, entitlement: Entitlement, now: Date,
+                            calendar: Calendar, unit: DistanceUnit, places index: PlaceIndex?) -> MyMapCardDisplay {
+        let filter = requested.allowed(for: entitlement)
+        let trips = ProPolicy.filterHeatTrips(stored, datedBy: \.date, entitlement: entitlement, now: now)
+        let shown = MyMapRules.filtered(trips, by: filter, now: now, calendar: calendar)
+        var heat: HeatScene?
+        let map = HeatMap.make(routes: shown.map(\.segments))
+        if let index, !map.lines.isEmpty {
+            heat = try? MapSceneBuilder.buildHeat(map, places: index, size: (ShareCardGeometry.width, mapHeight),
+                                                  insets: mapInsets, labels: mapLabels)
+        }
+        let crossed = Set(shown.flatMap { ($0.regions + $0.countries).map(\.code) })
+        let count = MyMapRules.placeCount(shown)
+        let top = MyMapRules.topRoads(shown, limit: 1).first
+        return MyMapCardDisplay(
+            unit: unit, distance: unit.displayValue(meters: shown.reduce(0) { $0 + $1.distanceMeters }), tripCount: shown.count,
+            placeCount: count?.count, placeNoun: count?.noun,
+            topRoad: top.map { MyMapDisplay.TopRoadRow(road: $0.road, name: $0.name, trips: $0.trips, distance: unit.displayValue(meters: $0.meters)) },
+            mapHeight: mapHeight, heat: heat, labels: heat.map { labels($0.map, crossed: crossed) } ?? [])
+    }
+}

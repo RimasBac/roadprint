@@ -206,6 +206,18 @@ object CoreRepo {
         return call { JSONObject(String(Core.shareCard(id, unit, style, areaFormat, java.util.TimeZone.getDefault().id))) }
     }
 
+    /** The core's `MyMapDisplay` for the Map tab, raw. `filter` is a HeatMapFilter as JSON. */
+    suspend fun myMap(filter: String, pro: Boolean, widthDp: Double): JSONObject {
+        val unit = unit()
+        return call { JSONObject(String(Core.myMap(unit, filter.toByteArray(), pro, widthDp, java.util.TimeZone.getDefault().id))) }
+    }
+
+    /** The core's `MyMapCardDisplay` for Share my map, raw. */
+    suspend fun myMapCard(filter: String, pro: Boolean): JSONObject {
+        val unit = unit()
+        return call { JSONObject(String(Core.myMapCard(unit, filter.toByteArray(), pro, java.util.TimeZone.getDefault().id))) }
+    }
+
     // MARK: your data (iOS ImportExportService)
 
     /** Writes `RoadPrint-YYYY-MM-DD.json` and `.gpx` into [dir] (emptied first). Throws if there are no trips. */

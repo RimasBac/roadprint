@@ -38,10 +38,17 @@ import org.json.JSONObject
  * Fixtures/map-scene-i80-golden.json).
  */
 @Composable
-fun MapCanvas(scene: JSONObject, modifier: Modifier = Modifier, summitName: String? = null, summitAltitude: String? = null) {
+fun MapCanvas(
+    scene: JSONObject, modifier: Modifier = Modifier, summitName: String? = null, summitAltitude: String? = null,
+    description: String = "Route map",
+    /** Only these layers of the scene's `drawOrder` (iOS MapSceneRenderer.only); null draws them all. */
+    layers: Set<String>? = null,
+    /** Drawn over the map, in scene points times `k` (the heat lines). */
+    overlay: (DrawScope.(k: Float) -> Unit)? = null,
+) {
     val measurer = rememberTextMeasurer()
     val p = LocalPalette.current
-    Canvas(modifier.semantics { contentDescription = "Route map" }) {
+    Canvas(modifier.semantics { contentDescription = description }) {
         drawRect(p.background)
         val k = size.width / scene.getDouble("width").toFloat()
         fun pt(o: JSONObject) = Offset(o.getDouble("x").toFloat() * k, o.getDouble("y").toFloat() * k)
@@ -62,7 +69,7 @@ fun MapCanvas(scene: JSONObject, modifier: Modifier = Modifier, summitName: Stri
         val round = Stroke(Tokens.Stroke.route.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
         val order = scene.optJSONArray("drawOrder") ?: JSONArray()
-        for (i in 0 until order.length()) when (order.getString(i)) {
+        for (i in 0 until order.length()) when (order.getString(i).takeIf { layers == null || it in layers }) {
             "landFill" -> outlinePaths("country").forEach { drawPath(it, p.land) }
             "regionBorders" -> outlinePaths("region").forEach { drawPath(it, p.border, style = Stroke(1f)) }
             "countryBorders" -> outlinePaths("country").forEach { drawPath(it, p.border, style = Stroke(Tokens.Stroke.countryBorder.dp.toPx())) }
@@ -124,6 +131,7 @@ fun MapCanvas(scene: JSONObject, modifier: Modifier = Modifier, summitName: Stri
                 }
             }
         }
+        overlay?.invoke(this, k)
     }
 }
 

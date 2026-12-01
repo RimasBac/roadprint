@@ -81,3 +81,13 @@ private func display(_ trips: [HeatTripInfo], _ filter: HeatMapFilter = HeatMapF
     #expect((1.0...1.55).contains(MyMapRules.aspect([wide])))
     #expect(MyMapRules.legendMax(3) == 8)
 }
+
+@Test func myMapCardLabelsDrivenPlacesAndNeighbours() throws {
+    let trips = [heatTrip(daysAgo: 1)]
+    let card = MyMapCardDisplay.make(trips: trips, filter: HeatMapFilter(), entitlement: .pro, now: now, calendar: utcCalendar,
+                                     unit: .miles, places: try PlaceIndex.bundled())
+    #expect(card.tripCount == 1)
+    #expect(card.topRoad?.name == "I-80")
+    #expect(card.heat?.map.width == 360)
+    #expect(card.labels.allSatisfy { $0.opacity == 0.42 || $0.opacity == 0.22 })
+}

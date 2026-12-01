@@ -59,16 +59,16 @@ object ShareCardArt {
     private fun font(context: Context, res: Int): Typeface =
         typefaces.getOrPut(res) { ResourcesCompat.getFont(context, res) ?: Typeface.DEFAULT }
 
-    private fun inter(context: Context, weight: Int) = font(context, when (weight) {
+    internal fun inter(context: Context, weight: Int) = font(context, when (weight) {
         500 -> R.font.inter_500
         600 -> R.font.inter_600
         700 -> R.font.inter_700
         else -> R.font.inter_400
     })
 
-    private fun barlow(context: Context) = font(context, R.font.barlowcondensed_700)
+    internal fun barlow(context: Context) = font(context, R.font.barlowcondensed_700)
 
-    private fun textPaint(face: Typeface, size: Float, color: Color, tracking: Float = 0f, alpha: Float = 1f) =
+    internal fun textPaint(face: Typeface, size: Float, color: Color, tracking: Float = 0f, alpha: Float = 1f) =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = face
             textSize = size
@@ -77,7 +77,7 @@ object ShareCardArt {
         }
 
     /** Shrinks `paint` so `text` fits `maxWidth`, never below `minScale` (SwiftUI minimumScaleFactor). */
-    private fun fit(paint: Paint, text: String, maxWidth: Float, minScale: Float) {
+    internal fun fit(paint: Paint, text: String, maxWidth: Float, minScale: Float) {
         val width = paint.measureText(text)
         if (width > maxWidth && width > 0) paint.textSize *= max(minScale, maxWidth / width)
     }
@@ -96,11 +96,14 @@ object ShareCardArt {
     }
 
     /** The 1080 × 1920 picture. */
-    fun export(context: Context, card: JSONObject, texts: CardTexts): Bitmap {
+    fun export(context: Context, card: JSONObject, texts: CardTexts): Bitmap = render { draw(context, it, card, texts) }
+
+    /** A 1080 × 1920 bitmap with `draw` working in card points. */
+    fun render(draw: (Canvas) -> Unit): Bitmap {
         val bitmap = Bitmap.createBitmap((WIDTH * EXPORT_SCALE).toInt(), (HEIGHT * EXPORT_SCALE).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.scale(EXPORT_SCALE, EXPORT_SCALE)
-        draw(context, canvas, card, texts)
+        draw(canvas)
         return bitmap
     }
 
@@ -262,7 +265,7 @@ object ShareCardArt {
 
     private fun fill(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
 
-    private fun centredBaseline(paint: Paint, centreY: Float): Float {
+    internal fun centredBaseline(paint: Paint, centreY: Float): Float {
         val fm = paint.fontMetrics
         return centreY - (fm.ascent + fm.descent) / 2
     }
@@ -283,7 +286,7 @@ object ShareCardArt {
     }
 
     /** The land, region and country borders (iOS MapSceneRenderer limited to those layers, at ×3). */
-    private fun base(c: Canvas, scene: JSONObject, dark: Boolean) {
+    internal fun base(c: Canvas, scene: JSONObject, dark: Boolean, regionBorders: Boolean = true) {
         val land = if (dark) Tokens.Night.land else Tokens.Day.land
         val border = if (dark) Tokens.Night.border else Tokens.Day.border
         val outlines = scene.optJSONArray("outlines") ?: return
@@ -298,7 +301,7 @@ object ShareCardArt {
         shapes.forEach { c.drawPath(it.second, landPaint) }
         val region = stroke(1f / EXPORT_SCALE, border.argb(), round = false)
         val country = stroke(Tokens.Stroke.countryBorder, border.argb(), round = false)
-        shapes.filter { it.first == "region" }.forEach { c.drawPath(it.second, region) }
+        if (regionBorders) shapes.filter { it.first == "region" }.forEach { c.drawPath(it.second, region) }
         shapes.filter { it.first == "country" }.forEach { c.drawPath(it.second, country) }
     }
 
@@ -446,10 +449,12 @@ object ShareCardArt {
     }
 
     /** The mark and "Made with ROADPRINT", centred at 1550 px. */
-    private fun signature(context: Context, c: Canvas, t: CardTexts, word: Color, caption: Color) {
+    private fun signature(context: Context, c: Canvas, t: CardTexts, word: Color, caption: Color) = signature(context, c, t.madeWith, word, caption)
+
+    internal fun signature(context: Context, c: Canvas, madeWithText: String, word: Color, caption: Color) {
         val small = textPaint(inter(context, 600), 6f, caption, tracking = 1.5f)
         val big = textPaint(inter(context, 700), 10f, word, tracking = 3f)
-        val madeWith = t.madeWith.uppercase()
+        val madeWith = madeWithText.uppercase()
         val textWidth = max(small.measureText(madeWith), big.measureText("ROADPRINT"))
         val total = MARK_SIZE + 7f + textWidth
         val left = (WIDTH - total) / 2

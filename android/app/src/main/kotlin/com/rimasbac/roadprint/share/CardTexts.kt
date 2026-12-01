@@ -39,7 +39,7 @@ class CardTexts(
         else NumberFormat.getIntegerInstance().format(Math.round(distanceAmount * max(progress, 0f)))
 
     companion object {
-        private fun noun(context: Context, key: String) = context.getString(when (key) {
+        internal fun noun(context: Context, key: String) = context.getString(when (key) {
             "countries" -> R.string.countries
             "state" -> R.string.state
             "states" -> R.string.states

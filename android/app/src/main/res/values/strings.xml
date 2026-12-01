@@ -96,6 +96,37 @@
 
     <string name="share_trip_card">Share trip card</string>
 
+    <!-- My map -->
+    <string name="my_map">My map</string>
+    <string name="map_subtitle_empty">Every road you drive, on one map.</string>
+    <string name="map_subtitle_last30">Your last 30 days of trips</string>
+    <string name="map_subtitle_since">Every recorded trip since %1$s</string>
+    <string name="map_empty">Your map fills in as you drive. Every trip you record is drawn here, and the roads you drive most glow brightest.</string>
+    <string name="map_outside_window">No trips in the last 30 days. Your older trips are safe. Pro shows every trip on your map.</string>
+    <string name="see_pro">See Pro</string>
+    <string name="last_30_days">Last 30 days</string>
+    <string name="all_time">All time</string>
+    <string name="area_north_america">North America</string>
+    <string name="area_south_america">South America</string>
+    <string name="area_europe">Europe</string>
+    <string name="area_africa">Africa</string>
+    <string name="area_asia">Asia</string>
+    <string name="area_oceania">Oceania</string>
+    <string name="all_years">All years</string>
+    <string name="all_places">All places</string>
+    <string name="all_roads">All roads</string>
+    <string name="no_trips_match">No trips match.</string>
+    <string name="clear_filters">Clear filters</string>
+    <string name="map_too_short">These trips are too short to draw as routes.</string>
+    <string name="map_of_your_trips">Map of your trips</string>
+    <string name="times_driven">Times driven</string>
+    <string name="trip_word">trip</string>
+    <string name="trips_word">trips</string>
+    <string name="top_road">top road</string>
+    <string name="top_roads">Top roads</string>
+    <string name="roadprint_pro">RoadPrint Pro</string>
+    <string name="pro_unavailable">Pro isn\'t available right now. Check your connection and try again.</string>
+
     <!-- Share cards -->
     <string name="share">Share</string>
     <string name="share_card_preview">RoadPrint trip card</string>
@@ -104,6 +135,11 @@
     <string name="card_hours">hours</string>
     <string name="card_summit">%1$s summit</string>
     <string name="card_made_with">Made with</string>
+    <string name="card_one_trip">1 trip</string>
+    <string name="card_trips">%1$s trips</string>
+    <string name="card_most_driven">Most driven: %1$s · %2$s</string>
+    <string name="share_my_map">Share my map</string>
+    <string name="share_map_preview">RoadPrint map</string>
 
     <!-- Recording notification -->
     <string name="notification_channel">Trip recording</string>

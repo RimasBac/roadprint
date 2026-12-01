@@ -232,6 +232,18 @@ public final class AndroidCore: @unchecked Sendable {
         return try Self.encoder.encode(display)
     }
 
+    /// `MyMapCardDisplay` for Share my map, with the same filter and entitlement as `myMap`.
+    public func myMapCard(unit: String, filter: Data, pro: Bool, timeZone: String) throws -> Data {
+        let s = try current()
+        let requested = (try? JSONDecoder().decode(HeatMapFilter.self, from: filter)) ?? HeatMapFilter(period: pro ? .allTime : .last30Days)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "UTC")!
+        let trips = try blocking { try await s.store.allTrips() }.compactMap(HeatTripInfo.init)
+        let card = MyMapCardDisplay.make(trips: trips, filter: requested, entitlement: pro ? .pro : .free, now: clock(),
+                                         calendar: calendar, unit: try Self.unit(unit), places: s.places)
+        return try Self.encoder.encode(card)
+    }
+
     public func delete(id: String) throws {
         let s = try current()
         guard let uuid = UUID(uuidString: id) else { throw AndroidCoreError.badInput("id") }

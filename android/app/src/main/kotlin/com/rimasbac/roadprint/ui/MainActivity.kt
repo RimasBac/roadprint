@@ -46,9 +46,10 @@ sealed interface Route {
 }
 
 class MainActivity : ComponentActivity() {
-    private enum class Tab { Drive, You }
+    private enum class Tab { Drive, Map, You }
 
-    /** Debug only (CI smoke test): `--ez rp.importSample true`, `--ez rp.previewSample true`, `--es rp.tab drive|you|alltrips`. */
+    /** Debug only (CI smoke test): `--ez rp.importSample true`, `--ez rp.previewSample true`, `--ez rp.pro true`,
+     *  `--es rp.tab drive|map|you|alltrips`. */
     private val debugOpen = mutableStateOf<String?>(null)
     private val debugTab = mutableStateOf<String?>(null)
 
@@ -91,7 +92,7 @@ class MainActivity : ComponentActivity() {
 
         var tab by remember { mutableStateOf(Tab.Drive) }
         var summaryTrip by remember { mutableStateOf<String?>(null) }
-        val stacks = remember { mapOf(Tab.Drive to mutableStateListOf<Route>(), Tab.You to mutableStateListOf()) }
+        val stacks = remember { mapOf(Tab.Drive to mutableStateListOf<Route>(), Tab.Map to mutableStateListOf(), Tab.You to mutableStateListOf()) }
         val stack = stacks.getValue(tab)
         val recording by RecordingState.flow.collectAsState()
         val recovery by CoreRepo.recovery.collectAsState()
@@ -103,6 +104,7 @@ class MainActivity : ComponentActivity() {
             when (requestedTab?.lowercase()) {
                 "drive" -> { tab = Tab.Drive; stacks.getValue(Tab.Drive).clear() }
                 "you" -> { tab = Tab.You; stacks.getValue(Tab.You).clear() }
+                "map" -> { tab = Tab.Map; stacks.getValue(Tab.Map).clear() }
                 "alltrips" -> { tab = Tab.Drive; stacks.getValue(Tab.Drive).apply { clear(); add(Route.AllTrips) } }
             }
         }
@@ -121,6 +123,7 @@ class MainActivity : ComponentActivity() {
                 when (val top = stack.lastOrNull()) {
                     null -> when (tab) {
                         Tab.Drive -> DriveScreen(onOpenTrip = { stack.add(Route.Trip(it)) }, onAllTrips = { stack.add(Route.AllTrips) })
+                        Tab.Map -> MyMapScreen()
                         Tab.You -> YouScreen(onAllTrips = { stack.add(Route.AllTrips) }, onCredits = { stack.add(Route.Credits) }, onOpenTrip = ::openTrip)
                     }
                     Route.AllTrips -> AllTripsScreen(onOpenTrip = { stack.add(Route.Trip(it)) }, onBack = { stack.removeAt(stack.lastIndex) })
@@ -136,7 +139,7 @@ class MainActivity : ComponentActivity() {
                             selected = tab == t,
                             onClick = { if (tab == t) stacks.getValue(t).clear(); tab = t },
                             icon = {},
-                            label = { Text(stringResource(if (t == Tab.Drive) R.string.tab_drive else R.string.tab_you)) },
+                            label = { Text(stringResource(when (t) { Tab.Drive -> R.string.tab_drive; Tab.Map -> R.string.tab_map; Tab.You -> R.string.tab_you })) },
                             colors = NavigationBarItemDefaults.colors(selectedTextColor = p.accentText, unselectedTextColor = p.textSecondary,
                                 indicatorColor = p.land),
                         )
@@ -178,6 +181,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleDebug(intent: Intent?) {
         if (!BuildConfig.DEBUG || intent == null) return
+        if (intent.hasExtra("rp.pro")) com.rimasbac.roadprint.pro.Pro.setDebug(intent.getBooleanExtra("rp.pro", false))
         intent.getStringExtra("rp.tab")?.let { debugTab.value = it }
         if (intent.getBooleanExtra("rp.importSample", false) && Samples.available(this)) {
             CoreRepo.didCompleteFirstLaunch = true

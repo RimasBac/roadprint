@@ -79,6 +79,20 @@ trips=$(count_trips)
 echo "trips listed after recording: $trips"
 [ "$trips" -ge 2 ] || { echo "::error::the recorded trip is not in the list ($trips)"; adb logcat -d > "$out/logcat.txt"; exit 1; }
 
+# My map: free (last 30 days), then Pro (debug switch) with every trip and the filters.
+adb shell am start -W --es rp.tab map -n "$pkg/$activity"
+shot 8-my-map 6
+adb shell am start -W --ez rp.pro true --es rp.tab map -n "$pkg/$activity"
+shot 9-my-map-pro 8
+adb shell input swipe 540 1600 540 500 400
+shot 10-my-map-pro-below 3
+adb shell input swipe 540 1600 540 500 400
+sleep 1
+tap_text "Share my map"
+shot 11-share-my-map 6
+tap_text "Done"
+sleep 1
+
 adb logcat -d > "$out/logcat.txt"
 grep -E "RoadPrint|AndroidRuntime" "$out/logcat.txt" | tail -40 || true
 if grep -q "FATAL EXCEPTION" "$out/logcat.txt"; then

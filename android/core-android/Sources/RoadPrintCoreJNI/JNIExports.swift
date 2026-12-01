@@ -111,6 +111,12 @@ public func coreMyMap(_ env: Env, _ thiz: jobject?, _ unit: jstring?, _ filter: 
     }
 }
 
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_myMapCard")
+public func coreMyMapCard(_ env: Env, _ thiz: jobject?, _ unit: jstring?, _ filter: jbyteArray?, _ pro: jboolean,
+                          _ timeZone: jstring?) -> jbyteArray? {
+    bytes(env) { try core.myMapCard(unit: string(env, unit), filter: data(env, filter), pro: pro != 0, timeZone: string(env, timeZone)) }
+}
+
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_exportNames")
 public func coreExportNames(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
     bytes(env) { try core.exportNames() }
