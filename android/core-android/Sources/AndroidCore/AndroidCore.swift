@@ -219,6 +219,19 @@ public final class AndroidCore: @unchecked Sendable {
         return try Self.encoder.encode(card)
     }
 
+    /// `MyMapDisplay` for the Map tab: `filter` is a `HeatMapFilter` as JSON (`{}` for the default), `pro` the
+    /// entitlement, `width` the map's width in dp (the heat scene is laid out for it), `timeZone` the phone's zone.
+    public func myMap(unit: String, filter: Data, pro: Bool, width: Double, timeZone: String) throws -> Data {
+        let s = try current()
+        let requested = (try? JSONDecoder().decode(HeatMapFilter.self, from: filter)) ?? HeatMapFilter(period: pro ? .allTime : .last30Days)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "UTC")!
+        let trips = try blocking { try await s.store.allTrips() }.compactMap(HeatTripInfo.init)
+        let display = MyMapDisplay.make(trips: trips, filter: requested, entitlement: pro ? .pro : .free, now: clock(),
+                                        calendar: calendar, unit: try Self.unit(unit), places: s.places, width: width)
+        return try Self.encoder.encode(display)
+    }
+
     public func delete(id: String) throws {
         let s = try current()
         guard let uuid = UUID(uuidString: id) else { throw AndroidCoreError.badInput("id") }

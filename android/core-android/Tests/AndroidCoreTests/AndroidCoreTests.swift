@@ -202,3 +202,23 @@ private func ms(_ data: Data) throws -> Double {
         #expect((o["startLabel"] as? String)?.hasSuffix(" area") == true)
     }
 }
+
+@Suite(.serialized) struct MyMapFacadeTests {
+    @Test func proMapHasAHeatScene() async throws {
+        let folder = tempFolder()
+        let (pro, free) = try await onPlainThread { () throws -> (Data, Data) in
+            let core = try openCore(folder)
+            _ = try core.importFile(gpx(), fileName: "i80.gpx")
+            return (try core.myMap(unit: "mi", filter: Data("{}".utf8), pro: true, width: 390, timeZone: "UTC"),
+                    try core.myMap(unit: "mi", filter: Data(#"{"period":"allTime","road":"I-80"}"#.utf8), pro: false, width: 390, timeZone: "UTC"))
+        }
+        let p = try object(pro)
+        #expect(p["state"] as? String == "map")
+        #expect(p["heat"] is [String: Any])
+        #expect(p["tripCount"] as? Int == 1)
+        // Free drivers keep the last 30 days and no filters.
+        let f = try object(free)
+        #expect((f["filter"] as? [String: Any])?["period"] as? String == "last30Days")
+        #expect((f["filter"] as? [String: Any])?["road"] == nil)
+    }
+}

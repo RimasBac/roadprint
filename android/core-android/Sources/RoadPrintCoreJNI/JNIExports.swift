@@ -103,6 +103,14 @@ public func coreShareCard(_ env: Env, _ thiz: jobject?, _ id: jstring?, _ unit: 
     }
 }
 
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_myMap")
+public func coreMyMap(_ env: Env, _ thiz: jobject?, _ unit: jstring?, _ filter: jbyteArray?, _ pro: jboolean,
+                      _ width: jdouble, _ timeZone: jstring?) -> jbyteArray? {
+    bytes(env) {
+        try core.myMap(unit: string(env, unit), filter: data(env, filter), pro: pro != 0, width: width, timeZone: string(env, timeZone))
+    }
+}
+
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_exportNames")
 public func coreExportNames(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
     bytes(env) { try core.exportNames() }
