@@ -55,7 +55,7 @@ fun ElevationChart(profile: Profile) {
 
     RPCard {
         Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
                 SectionTitle(stringResource(R.string.elevation))
                 val s = scrub
                 if (s == null) {

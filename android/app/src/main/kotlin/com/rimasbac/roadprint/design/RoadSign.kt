@@ -2,7 +2,6 @@ package com.rimasbac.roadprint.design
 
 import android.content.Context
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
@@ -126,9 +125,19 @@ object RoadSignSpec {
 
     /** Draws the sign with its top-left at (x, y), `height` px tall, on a platform canvas. */
     fun draw(context: Context, canvas: android.graphics.Canvas, layout: Layout, x: Float, y: Float, height: Float) {
-        val scale = height / load(context).first
+        val viewBox = load(context).first
+        val scale = height / viewBox
         val svg = svg(context, layout.template.file)
-        svg.renderToCanvas(canvas, RectF(x, y, x + layout.template.width * scale, y + height))
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.scale(scale, scale)
+        synchronized(svg) {
+            // Document size in viewBox units; the canvas scale turns them into pixels.
+            svg.setDocumentWidth(layout.template.width)
+            svg.setDocumentHeight(viewBox)
+            svg.renderToCanvas(canvas)
+        }
+        canvas.restore()
         val p = paint(context, layout.fontSize * scale, layout.template.tracking * scale, layout.template.textColor)
         canvas.drawText(layout.text, x + layout.centerX * scale, y + layout.baseline * scale, p)
     }

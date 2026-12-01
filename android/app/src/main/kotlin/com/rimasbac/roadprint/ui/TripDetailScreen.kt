@@ -187,15 +187,11 @@ private fun DetailContent(d: TripDetail, summary: Boolean) {
         if (d.hasMap && !d.hasRouteLine) TokenText(stringResource(R.string.short_trip_note), Tokens.Type.statLabel, p.textSecondary)
         // Stats row: distance, moving time, places; the road sign on the right.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.l.dp)) {
-            NumberStat(Format.value(d.distance), Format.distanceLabel(context, d.unit, d.distance), if (d.road == null) Modifier.weight(1f) else Modifier)
-            NumberStat(Format.clock(d.movingSeconds), stringResource(R.string.hours_moving), if (d.road == null) Modifier.weight(1f) else Modifier)
-            if (d.places.isNotEmpty()) {
-                NumberStat(d.places.size.toString(), Format.noun(context, d.placesNoun, d.places.size), if (d.road == null) Modifier.weight(1f) else Modifier)
-            }
-            d.road?.let {
-                Spacer(Modifier.weight(1f))
-                RoadSign(it.network, it.ref, it.name, 48.dp)
-            }
+            NumberStat(Format.value(d.distance), Format.distanceLabel(context, d.unit, d.distance))
+            NumberStat(Format.clock(d.movingSeconds), stringResource(R.string.hours_moving))
+            if (d.places.isNotEmpty()) NumberStat(d.places.size.toString(), Format.noun(context, d.placesNoun, d.places.size))
+            Spacer(Modifier.weight(1f))
+            d.road?.let { RoadSign(it.network, it.ref, it.name, 48.dp) }
         }
         if (!summary && d.placesLine.isNotEmpty()) TokenText(d.placesLine.joinToString(" · "), Tokens.Type.subtitle, p.textSecondary)
         if (d.status == "partial") TokenText(stringResource(R.string.partial_note), Tokens.Type.statLabel, p.textSecondary)

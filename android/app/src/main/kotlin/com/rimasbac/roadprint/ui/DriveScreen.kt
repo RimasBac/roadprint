@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -203,6 +205,7 @@ private fun RecordingBlock(state: Recording, onEnd: () -> Unit) {
 }
 
 /** Trip row card (iOS TripListView): date, distance and duration, places, road sign, chevron. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TripRowCard(row: TripRow, unit: String, onClick: () -> Unit) {
     val p = LocalPalette.current
@@ -211,7 +214,7 @@ fun TripRowCard(row: TripRow, unit: String, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
                 TokenText(Format.dateTime(row.startedAtMs), Tokens.Type.statLabel, p.textSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.l.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.l.dp)) {
                     TokenText(Format.distance(context, row.distanceExact, unit), Tokens.Type.statNumber, maxLines = 1)
                     TokenText(Format.duration(row.movingSeconds), Tokens.Type.statNumber, maxLines = 1)
                 }

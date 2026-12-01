@@ -74,8 +74,8 @@
     <string name="countries">countries</string>
     <string name="region">region</string>
     <string name="regions">regions</string>
-    <string name="career_label">Career: </string>
-    <string name="career_added"> (+%1$s)</string>
+    <string name="career_label">"Career: "</string>
+    <string name="career_added">" (+%1$s)"</string>
     <string name="million_reached">Million reached</string>
     <string name="to_go">%1$s to go</string>
     <string name="unit_mi">mi</string>
