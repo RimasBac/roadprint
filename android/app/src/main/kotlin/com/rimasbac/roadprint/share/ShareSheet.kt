@@ -91,11 +91,12 @@ import java.io.File
 /** A style in the strip: its core name, its label and its bundled thumbnail. */
 private data class CardStyle(val id: String, val name: Int, val thumbnail: String)
 
-/** The picture cards so far. Terrain (B7, Pro) joins the strip with the tile client. */
+/** The four card styles, in strip order. Terrain (Pro) lives in TerrainCard.kt. */
 private val styles = listOf(
     CardStyle("nightHighway", R.string.style_night_highway, "nightHighway.jpg"),
     CardStyle("roadAtlas", R.string.style_road_atlas, "roadAtlas.jpg"),
     CardStyle("print", R.string.style_print, "print.jpg"),
+    CardStyle("terrain", R.string.style_terrain, "terrain.jpg"),
 )
 
 /** The Print card's state: what it sits on and which details are switched off. */
@@ -132,7 +133,8 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
     val print = remember { PrintState() }
     val pro by Pro.isPro.collectAsState()
     val style = styles[pager.currentPage].id
-    val mapCard = style != "print"
+    val mapCard = style == "nightHighway" || style == "roadAtlas"
+    val terrain = rememberTerrainCard(tripId, cards["terrain"]?.first, active = style == "terrain", pro = pro)
     // Format for the map cards: Picture, or Video (Pro). Videos made so far, by style.
     var video by remember { mutableStateOf(false) }
     var paywall by remember { mutableStateOf(false) }
@@ -189,12 +191,18 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
         Column(Modifier.weight(1f).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    if (styles[page].id == "print") PrintPreview(print.preview, styles[page])
-                    else CardPreview(styles[page], cards[styles[page].id], animate = video && page == pager.currentPage)
+                    when (styles[page].id) {
+                        "print" -> PrintPreview(print.preview, styles[page])
+                        "terrain" -> CardFrame { TerrainPreview(terrain, pro) }
+                        else -> CardPreview(styles[page], cards[styles[page].id], animate = video && page == pager.currentPage)
+                    }
                 }
             }
-            StyleStrip(pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
-            if (style == "print") {
+            StyleStrip(pager.currentPage, locked = { it == "terrain" && !pro }) { scope.launch { pager.animateScrollToPage(it) } }
+            if (style == "terrain") {
+                TerrainNote(pro)
+                TerrainActions(terrain, pro)
+            } else if (style == "print") {
                 BackdropRow(print.backdrop, hasPhoto = print.photo != null) { b ->
                     if (b == PrintBackdrop.Photo) photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     else print.backdrop = b
@@ -296,16 +304,26 @@ private fun thumbnail(context: Context, name: String) = synchronized(thumbnails)
     }
 }
 
-/** Thumbnails 60 × 106.67, radius 8; the selected one ringed in Night.route, 2.5 wide, 3.5 outside. */
+/** The card's frame in the preview: 9:16, radius 20, hairline border. */
 @Composable
-private fun StyleStrip(selected: Int, onSelect: (Int) -> Unit) {
+private fun CardFrame(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(Modifier.aspectRatio(ShareCardArt.WIDTH / ShareCardArt.HEIGHT).clip(shape).border(0.5.dp, LocalPalette.current.border, shape)
+        .background(Tokens.Night.background)) { content() }
+}
+
+/** Thumbnails 60 × 106.67, radius 8; the selected one ringed in Night.route, 2.5 wide, 3.5 outside; PRO on a locked style. */
+@Composable
+private fun StyleStrip(selected: Int, locked: (String) -> Boolean, onSelect: (Int) -> Unit) {
     val context = LocalContext.current
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+    // Four equal columns (iOS: each thumb .frame(maxWidth: .infinity)), so the strip fits narrow phones.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)) {
         styles.forEachIndexed { i, style ->
             val on = i == selected
             val name = stringResource(style.name)
-            Column(Modifier.clickable { onSelect(i) }.semantics { contentDescription = name }, horizontalAlignment = Alignment.CenterHorizontally,
+            val label = if (locked(style.id)) stringResource(R.string.style_pro, name) else name
+            Column(Modifier.weight(1f).clickable { onSelect(i) }.semantics { contentDescription = label }, horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(60.dp + 7.dp, 106.67.dp + 7.dp)
                     .then(if (on) Modifier.border(2.5.dp, Tokens.Night.route, RoundedCornerShape(11.5.dp)) else Modifier),
@@ -313,9 +331,10 @@ private fun StyleStrip(selected: Int, onSelect: (Int) -> Unit) {
                     val shape = RoundedCornerShape(8.dp)
                     Box(Modifier.size(60.dp, 106.67.dp).clip(shape).border(1.dp, if (on) androidx.compose.ui.graphics.Color.Transparent else Tokens.Night.border, shape)) {
                         thumbnail(context, style.thumbnail)?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                        if (locked(style.id)) ProBadge(Modifier.align(Alignment.TopEnd).padding(Tokens.Space.xs.dp))
                     }
                 }
-                Text(name, style = TextStyle(fontFamily = Fonts.inter, fontSize = 10.5.sp,
+                Text(name, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Fonts.inter, fontSize = 10.5.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) p.accentText else p.textSecondary))
             }
         }

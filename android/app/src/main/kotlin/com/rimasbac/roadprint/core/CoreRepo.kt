@@ -230,6 +230,13 @@ object CoreRepo {
             java.util.TimeZone.getDefault().id)))
     }
 
+    /** The Terrain card's plan, raw: `{"mode", "zoom", "tiles": [[z, x, y]]}` (tile coordinates only, ADR 0006). */
+    suspend fun terrainPlan(id: String): JSONObject = call { JSONObject(String(Core.terrainPlan(id, java.util.TimeZone.getDefault().id))) }
+
+    /** The Terrain card rendered by the core, packed as `Core.terrainRender` returns it. */
+    suspend fun terrainRender(id: String, strings: String, tiles: ByteArray, landCover: ByteArray, landWidth: Int, landHeight: Int): ByteArray =
+        call { Core.terrainRender(id, strings.toByteArray(), tiles, landCover, landWidth, landHeight, java.util.TimeZone.getDefault().id) }
+
     // MARK: your data (iOS ImportExportService)
 
     /** Writes `RoadPrint-YYYY-MM-DD.json` and `.gpx` into [dir] (emptied first). Throws if there are no trips. */

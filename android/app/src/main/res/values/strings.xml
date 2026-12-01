@@ -158,6 +158,21 @@
     <string name="video_failed">The video couldn\'t be made. Share the picture instead.</string>
     <string name="share_video_preview">RoadPrint trip video</string>
 
+    <!-- Terrain card (Pro) -->
+    <string name="style_terrain">Terrain</string>
+    <string name="style_pro">%1$s, Pro</string>
+    <string name="terrain_note_locked">The preview shows a sample trip.</string>
+    <string name="terrain_note">3D relief · downloads elevation once per area</string>
+    <string name="terrain_unlock">Unlock Terrain with Pro</string>
+    <string name="terrain_locked_title">Terrain is part of Pro</string>
+    <string name="terrain_locked_subtitle">Your run across the land in 3D</string>
+    <string name="terrain_loading_title">Drawing the land…</string>
+    <string name="terrain_loading_subtitle">Elevation for this trip’s area</string>
+    <string name="terrain_offline">Terrain will be ready when you\'re back online. The other cards work offline.</string>
+    <string name="terrain_failed">The Terrain card couldn\'t be drawn for this trip. Share another card instead.</string>
+    <string name="terrain_summit_kicker">Highest recorded point</string>
+    <string name="terrain_elevation_unavailable">Elevation unavailable</string>
+
     <!-- Recording notification -->
     <string name="notification_channel">Trip recording</string>
     <string name="notification_title">Recording</string>
@@ -186,6 +201,8 @@
     <string name="credits_photos_text">The Print card\'s sample backdrops: the night sky over Moab and Highway 191 by Arches National Park (US National Park Service, public domain) and a bright cloud sky by Trixia Lao (CC0).</string>
     <string name="storage_unavailable">Storage unavailable</string>
     <string name="storage_unavailable_message">RoadPrint can’t save trips right now, so recording is turned off. Restart the app or free up space on your phone.</string>
+    <string name="credits_elevation">Elevation</string>
+    <string name="credits_elevation_text">The Terrain card downloads AWS Terrain Tiles (Mapzen and the Registry of Open Data on AWS). ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736. Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017. Austria terrain data © offene Daten Österreichs, Digitales Geländemodell (DGM) Österreich. Canada terrain data contains information licensed under the Open Government Licence – Canada. Europe terrain data produced using Copernicus data and information funded by the European Union, EU-DEM layers. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Mexico terrain data source: INEGI, Continental relief, 2016. New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government. Norway terrain data © Kartverket. United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.</string>
     <string name="credits_fonts">Fonts</string>
     <string name="credits_fonts_text">Inter by the Inter Project Authors and Barlow Condensed by Jeremy Tribby, under the SIL Open Font License 1.1.</string>
     <string name="debug_add_sample">Add sample trip (debug)</string>

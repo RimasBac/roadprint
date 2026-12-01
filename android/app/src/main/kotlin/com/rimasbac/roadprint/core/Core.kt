@@ -29,6 +29,11 @@ internal object Core {
     external fun myMapCard(unit: String, filter: ByteArray, pro: Boolean, timeZone: String): ByteArray
     external fun printLayout(id: String, strings: ByteArray, ink: String, hideElevation: Boolean, hiddenStats: ByteArray, timeZone: String): ByteArray
     external fun exportNames(): ByteArray
+    /** The Terrain card's tiles for the trip's area: `{"mode", "zoom", "tiles": [[z, x, y]]}`. */
+    external fun terrainPlan(id: String, timeZone: String): ByteArray
+    /** The Terrain card from the packed tiles and the land cover (RGB): a UInt32 LE JSON length, the JSON, the RGBA relief. */
+    external fun terrainRender(id: String, strings: ByteArray, tiles: ByteArray, landCover: ByteArray, landWidth: Int, landHeight: Int,
+                               timeZone: String): ByteArray
 
     /** Called by the core while it lays out the Print card: the ink box of `text` with the app's fonts. */
     @JvmStatic
