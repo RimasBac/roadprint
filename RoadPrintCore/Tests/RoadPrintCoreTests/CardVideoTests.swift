@@ -65,9 +65,9 @@ import Testing
     #expect(plan.fps == 30 && plan.frames.count == 150)
     // The empty map (frames 0–6) and the finished card (from 3.25 s, frame 98) are drawn once each.
     #expect(!plan.frames[0].repeatsPrevious)
-    #expect(plan.frames[1...6].allSatisfy(\.repeatsPrevious))
+    #expect(plan.frames[1...6].allSatisfy { $0.repeatsPrevious })
     #expect(!plan.frames[7].repeatsPrevious && !plan.frames[97].repeatsPrevious && !plan.frames[98].repeatsPrevious)
-    #expect(plan.frames[99...].allSatisfy(\.repeatsPrevious))
+    #expect(plan.frames[99...].allSatisfy { $0.repeatsPrevious })
     #expect(plan.frames.filter { !$0.repeatsPrevious }.count == 150 - 6 - 51)
     let last = plan.frames[149]
     #expect(last.progress == 1 && last.summit == 1 && last.end == 1)
