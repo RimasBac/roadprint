@@ -180,9 +180,9 @@ if [ -n "$row" ]; then
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
   shot 12-large-trip-detail 5
   read -r W H < <(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
-  adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 400
+  adb shell input swipe $((W / 40)) $((H * 3 / 4)) $((W / 40)) $((H / 4)) 400
   shot 12b-large-trip-detail-stats 2
-  adb shell input swipe $((W / 2)) $((H * 3 / 4)) $((W / 2)) $((H / 4)) 400
+  adb shell input swipe $((W / 40)) $((H * 3 / 4)) $((W / 40)) $((H / 4)) 400
   shot 12c-large-trip-detail-career 2
 else
   echo "::warning::no trip row at large text"

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rimasbac.roadprint.design.LocalPalette
+import com.rimasbac.roadprint.design.TextScale
 import com.rimasbac.roadprint.design.Tokens
 import com.rimasbac.roadprint.design.style
 import com.rimasbac.roadprint.design.text
@@ -112,7 +113,9 @@ fun MapCanvas(
                     val b = l.getJSONObject("bounds")
                     drawText(measurer, Tokens.Type.regionLabel.text(l.getString("text")), Offset(b.getDouble("x").toFloat() * k, b.getDouble("y").toFloat() * k), style = regionStyle)
                 }
-                val areaStyle = Tokens.Type.mapLabel.style().copy(color = p.textSecondary)
+                // iOS clamps the map's type sizes at XXL.
+                val mapLabelSize = (Tokens.Type.mapLabel.size * minOf(fontScale, TextScale.XX_LARGE) / fontScale).sp
+                val areaStyle = Tokens.Type.mapLabel.style().copy(color = p.textSecondary, fontSize = mapLabelSize)
                 for (key in listOf("startArea", "endArea")) {
                     val l = scene.optJSONObject(key)?.optJSONObject("label") ?: continue
                     val b = l.getJSONObject("bounds")
@@ -121,7 +124,7 @@ fun MapCanvas(
                 val summit = scene.optJSONObject("summit")
                 val bounds = summit?.optJSONObject("labelBounds")
                 if (bounds != null && summitName != null) {
-                    val nameStyle: TextStyle = Tokens.Type.mapLabel.style().copy(color = p.text, fontWeight = FontWeight.SemiBold)
+                    val nameStyle: TextStyle = Tokens.Type.mapLabel.style().copy(color = p.text, fontWeight = FontWeight.SemiBold, fontSize = mapLabelSize)
                     val at = Offset(bounds.getDouble("x").toFloat() * k, bounds.getDouble("y").toFloat() * k)
                     val nameSize = measurer.measure(summitName, nameStyle).size
                     drawText(measurer, summitName, at, style = nameStyle)

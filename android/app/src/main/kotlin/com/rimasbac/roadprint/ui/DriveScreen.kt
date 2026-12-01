@@ -286,7 +286,8 @@ fun NavBar(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit =
         TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart).semantics { contentDescription = backLabel }) {
             Text("‹", color = p.accentText, style = Tokens.Type.screenTitle.style())
         }
-        TokenText(title, Tokens.Type.button, modifier = Modifier.align(Alignment.Center), maxLines = 1)
+        // Clear of the back and trailing buttons: a long title at large text ends in an ellipsis, as iOS.
+        TokenText(title, Tokens.Type.button, modifier = Modifier.align(Alignment.Center).padding(horizontal = 64.dp), maxLines = 1)
         Box(Modifier.align(Alignment.CenterEnd)) { trailing() }
     }
 }

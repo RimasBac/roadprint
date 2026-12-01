@@ -148,11 +148,24 @@ fun ElevationChart(profile: Profile) {
                     drawCircle(p.card, (Tokens.Size.chartDot / 2 + Tokens.Stroke.chartDotRing).dp.toPx(), summit, alpha = 1f - scrubAlpha)
                     drawCircle(p.route, (Tokens.Size.chartDot / 2).dp.toPx(), summit, alpha = 1f - scrubAlpha)
                 }
-                // X tick labels: first top-leading, last top-trailing, the rest centred.
-                xLabels.forEachIndexed { i, (t, label) ->
+                // X tick labels: first top-leading, last top-trailing, the rest centred. A middle label that would
+                // run into a neighbour is left out, as Swift Charts resolves label collisions.
+                val starts = xLabels.mapIndexed { i, (t, label) ->
                     val w = label.size.width
                     val xx = when (i) { 0 -> plotLeft; xLabels.lastIndex -> size.width - w; else -> x(t.value) - w / 2 }
-                    drawText(label, topLeft = Offset(xx.coerceIn(0f, maxOf(0f, size.width - w)), plotH + 2.dp.toPx()))
+                    xx.coerceIn(0f, maxOf(0f, size.width - w))
+                }
+                val room = Tokens.Space.xs.dp.toPx()
+                var shownEnd = Float.NEGATIVE_INFINITY
+                xLabels.forEachIndexed { i, (_, label) ->
+                    val start = starts[i]
+                    val end = start + label.size.width
+                    val last = i == xLabels.lastIndex
+                    val clearOfLast = last || end + room <= starts.last()
+                    if (i == 0 || last || (start >= shownEnd + room && clearOfLast)) {
+                        drawText(label, topLeft = Offset(start, plotH + 2.dp.toPx()))
+                        shownEnd = end
+                    }
                 }
                 val s = scrub ?: lastScrub
                 if (s != null && scrubAlpha > 0f) {

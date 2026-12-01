@@ -110,12 +110,15 @@ fun RPCard(modifier: Modifier = Modifier, padding: Dp = Tokens.Space.l.dp, conte
 fun SectionTitle(text: String, modifier: Modifier = Modifier) =
     TokenText(text, Tokens.Type.cardTitle, LocalPalette.current.textSecondary, modifier)
 
-/** Value (statNumber) over label (statLabel, secondary), spacing 2. Both shrink to fit rather than clip. */
+/**
+ * Value (statNumber) over label (statLabel, secondary), spacing 2. The value shrinks to fit on one line rather
+ * than clip; the label may wrap to a second line, as on iOS, before it shrinks.
+ */
 @Composable
 fun NumberStat(value: String, label: String, modifier: Modifier = Modifier, minScale: Float = 0.6f) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         ShrinkText(value, Tokens.Type.statNumber, minScale = minScale)
-        ShrinkText(label, Tokens.Type.statLabel, LocalPalette.current.textSecondary, minScale = minScale)
+        ShrinkText(label, Tokens.Type.statLabel, LocalPalette.current.textSecondary, minScale = minScale, maxLines = 2)
     }
 }
 
