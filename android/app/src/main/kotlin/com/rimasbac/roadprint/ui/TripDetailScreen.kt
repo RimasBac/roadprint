@@ -1,5 +1,7 @@
 package com.rimasbac.roadprint.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -75,6 +77,16 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
     var confirmDelete by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var share by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
+    // iOS plays a success haptic once when the summary has loaded.
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var hapticFired by remember { mutableStateOf(false) }
+    LaunchedEffect(detail) {
+        if (summary && detail != null && !hapticFired) {
+            hapticFired = true
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+        }
+    }
     val areaFormat = stringResource(R.string.area_label)
     val screenHeight = LocalConfiguration.current.screenHeightDp
     val mapHeight = (screenHeight * 0.47).coerceIn(300.0, 460.0)
@@ -100,8 +112,8 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
                     .onFailure { missing = true }
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                if (summary) SummaryHeader(detail, onClose)
                 val d = detail
+                if (summary && d != null) SummaryHeader(d, onClose)
                 when {
                     d == null && missing -> MissingState(summary, onRetry = { attempt++ }, onDone = onClose)
                     d == null -> if (showLoading) Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
@@ -109,7 +121,7 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
                     }
                     else -> {
                         if (d.hasMap) d.scene?.let { scene ->
-                            MapCanvas(scene, Modifier.fillMaxWidth().height(mapHeight.dp).padding(top = if (summary) 12.dp else 0.dp),
+                            MapCanvas(scene, Modifier.padding(top = if (summary) 12.dp else 0.dp).fillMaxWidth().height(mapHeight.dp),
                                 summitName = d.summitName ?: stringResource(R.string.highest_point),
                                 summitAltitude = d.summitAltitude?.let { Format.altitude(context, it, d.altitudeUnit) })
                         }
@@ -119,7 +131,7 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
             }
         }
         val canShare = detail?.hasMap == true
-        if (summary || canShare) {
+        if (detail != null && (summary || canShare)) {
             Column(Modifier.fillMaxWidth().background(p.background)) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(p.border))
                 Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp),
@@ -133,6 +145,14 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
     }
 
     if (share) ShareSheet(id) { share = false }
+    deleteError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { deleteError = null },
+            title = { Text(stringResource(R.string.something_went_wrong)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { deleteError = null }) { Text(stringResource(R.string.ok)) } },
+        )
+    }
 
     if (confirmDelete) {
         AlertDialog(
@@ -142,7 +162,10 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    scope.launch { runCatching { CoreRepo.delete(id) }; onDeleted() }
+                    scope.launch {
+                        runCatching { CoreRepo.delete(id) }.onFailure { deleteError = it.message ?: it.toString() }
+                        onDeleted()
+                    }
                 }) { Text(stringResource(R.string.delete), color = p.accentText) }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
@@ -153,7 +176,10 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
 @Composable
 private fun SummaryHeader(detail: TripDetail?, onClose: () -> Unit) {
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 16.dp), verticalAlignment = Alignment.Top) {
+    val closeLabel = stringResource(R.string.close)
+    // The 32 dp circle in a 44 dp touch area, its right edge on the 20 dp margin.
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 16.dp), verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
             TokenText(stringResource(R.string.trip_complete), Tokens.Type.screenTitle)
             detail?.let {
@@ -162,7 +188,7 @@ private fun SummaryHeader(detail: TripDetail?, onClose: () -> Unit) {
                     Tokens.Type.subtitle, p.textSecondary, maxLines = 1)
             }
         }
-        Box(Modifier.size(44.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).clickable(onClick = onClose).semantics { contentDescription = closeLabel }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(32.dp).background(p.land, CircleShape), contentAlignment = Alignment.Center) {
                 TokenText("✕", Tokens.Type.statLabel, p.text)
             }

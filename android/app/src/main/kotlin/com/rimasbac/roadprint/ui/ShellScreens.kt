@@ -97,9 +97,23 @@ fun FirstLaunchScreen(onContinue: () -> Unit) {
 @Composable
 fun RecoverySheet(recovery: Recovery, onOpenTrip: (String) -> Unit) {
     val p = LocalPalette.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(enabled = false) {}, contentAlignment = Alignment.BottomCenter) {
+    var error by remember { mutableStateOf<String?>(null) }
+    fun end(block: suspend () -> String) {
+        busy = true
+        scope.launch {
+            runCatching { block() }
+                .onSuccess { com.rimasbac.roadprint.recording.RecordingService.stopCapture(context); onOpenTrip(it) }
+                .onFailure { error = it.message ?: it.toString() }
+            busy = false
+        }
+    }
+    // Can't be dismissed without a choice: no Back, no tap outside (iOS interactiveDismissDisabled).
+    androidx.compose.ui.window.Dialog(onDismissRequest = {}, properties = androidx.compose.ui.window.DialogProperties(
+        usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
             Modifier.fillMaxWidth().background(p.background, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp),
@@ -109,10 +123,7 @@ fun RecoverySheet(recovery: Recovery, onOpenTrip: (String) -> Unit) {
                     TokenText(stringResource(R.string.recovery_forgot_title), Tokens.Type.screenTitle)
                     TokenText(stringResource(R.string.recovery_forgot_message, Format.duration(recovery.stopSeconds)), Tokens.Type.body, p.textSecondary)
                     Spacer(Modifier.height(Tokens.Space.l.dp))
-                    PrimaryButton(stringResource(R.string.recovery_end_at_stop), enabled = !busy) {
-                        busy = true
-                        scope.launch { runCatching { CoreRepo.endAtStop() }.onSuccess(onOpenTrip); busy = false }
-                    }
+                    PrimaryButton(stringResource(R.string.recovery_end_at_stop), enabled = !busy) { end { CoreRepo.endAtStop() } }
                     SecondaryButton(stringResource(R.string.recovery_keep_recording), enabled = !busy) { CoreRepo.keepRecording() }
                 }
                 Recovery.Interrupted -> {
@@ -120,13 +131,19 @@ fun RecoverySheet(recovery: Recovery, onOpenTrip: (String) -> Unit) {
                     TokenText(stringResource(R.string.recovery_interrupted_message), Tokens.Type.body, p.textSecondary)
                     Spacer(Modifier.height(Tokens.Space.l.dp))
                     PrimaryButton(stringResource(R.string.recovery_continue), enabled = !busy) { CoreRepo.keepRecording() }
-                    SecondaryButton(stringResource(R.string.recovery_end_here), enabled = !busy) {
-                        busy = true
-                        scope.launch { runCatching { CoreRepo.endAtLastPoint() }.onSuccess(onOpenTrip); busy = false }
-                    }
+                    SecondaryButton(stringResource(R.string.recovery_end_here), enabled = !busy) { end { CoreRepo.endAtLastPoint() } }
                 }
             }
         }
+    }
+    }
+    error?.let { message ->
+        AlertDialog(
+            onDismissRequest = { error = null },
+            title = { Text(stringResource(R.string.something_went_wrong)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { error = null }) { Text(stringResource(R.string.ok)) } },
+        )
     }
 }
 
@@ -143,6 +160,7 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
     LaunchedEffect(changed) { unit = CoreRepo.unit(); overview = runCatching { CoreRepo.overview() }.getOrNull() }
     LaunchedEffect(Unit) { YourData.clearExports(context) }
     val recording by RecordingState.flow.collectAsState()
+    @Suppress("UNUSED_VARIABLE") val resumes by AppLifecycle.resumes.collectAsState()
     val importPreview by YourData.preview.collectAsState()
     val dataError by YourData.error.collectAsState()
     var busy by remember { mutableStateOf(false) }
@@ -227,6 +245,7 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
                     scope.launch { Samples.add(context)?.let(onOpenTrip) ?: Toast.makeText(context, "Already here", Toast.LENGTH_SHORT).show() }
                 })
             }
+            RowDivider()
             TokenText(stringResource(R.string.driving_rule), Tokens.Type.body, p.textSecondary, Modifier.padding(Tokens.Space.l.dp))
         }
     }
@@ -282,7 +301,8 @@ fun CreditsScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         NavBar(stringResource(R.string.credits), onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp)) {
-            for ((title, text) in listOf(R.string.credits_map_data to R.string.credits_map_data_text, R.string.credits_fonts to R.string.credits_fonts_text)) {
+            for ((title, text) in listOf(R.string.credits_map_data to R.string.credits_map_data_text,
+                    R.string.credits_photos to R.string.credits_photos_text, R.string.credits_fonts to R.string.credits_fonts_text)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
                     SectionTitle(stringResource(title))
                     TokenText(stringResource(text), Tokens.Type.body)

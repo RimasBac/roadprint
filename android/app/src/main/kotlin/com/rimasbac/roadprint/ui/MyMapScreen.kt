@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -315,9 +316,9 @@ private fun Chip(title: String, active: Boolean, pro: Boolean, onPaywall: () -> 
     val p = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.defaultMinSize(minHeight = Tokens.Size.minTouch.dp).background(p.card, CircleShape)
+        Row(Modifier.defaultMinSize(minHeight = Tokens.Size.minTouch.dp).clickable(interactionSource = null, indication = null) { if (pro) open = true else onPaywall() }
+            .wrapContentHeight().background(p.card, CircleShape)
             .border(1.dp, if (active) p.accentText else p.border, CircleShape)
-            .clickable { if (pro) open = true else onPaywall() }
             .padding(horizontal = Tokens.Space.m.dp, vertical = Tokens.Space.s.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
             val color = if (active) p.accentText else p.text

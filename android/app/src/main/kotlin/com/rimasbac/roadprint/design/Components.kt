@@ -1,5 +1,7 @@
 package com.rimasbac.roadprint.design
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -128,6 +130,7 @@ fun SettingsRow(label: String, labelColor: Color = LocalPalette.current.text, on
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TokenText(label, Tokens.Type.body, labelColor, Modifier.weight(1f))
+        Spacer(Modifier.width(Tokens.Space.m.dp))
         trailing()
     }
 }

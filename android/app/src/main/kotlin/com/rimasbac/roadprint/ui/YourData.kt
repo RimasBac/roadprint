@@ -1,5 +1,7 @@
 package com.rimasbac.roadprint.ui
 
+import androidx.compose.foundation.layout.defaultMinSize
+import com.rimasbac.roadprint.design.style
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -141,22 +143,25 @@ fun ImportPreviewSheet(preview: ImportPreview, busy: Boolean, onImport: () -> Un
     ) {
         Column(
             Modifier.fillMaxWidth().background(p.background, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .clickable(interactionSource = null, indication = null) {}.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp),
+                .clickable(interactionSource = null, indication = null) {}.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(Tokens.Space.l.dp),
         ) {
             TokenText(stringResource(R.string.import_trips), Tokens.Type.screenTitle)
             RPCard {
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
                     TokenText(stringResource(R.string.import_found, preview.found), Tokens.Type.body)
                     if (preview.alreadyHere > 0) TokenText(stringResource(R.string.import_already_here, preview.alreadyHere), Tokens.Type.body, p.textSecondary)
-                    if (preview.importCount > 0) TokenText(stringResource(R.string.import_will_add, preview.importCount), Tokens.Type.body)
+                    if (preview.importCount > 0) TokenText(stringResource(R.string.import_will_add, preview.importCount), Tokens.Type.body, p.textSecondary)
                     if (preview.noTimes > 0) TokenText(stringResource(R.string.import_no_times, preview.noTimes), Tokens.Type.body, p.textSecondary)
                     if (preview.tooShort > 0) TokenText(stringResource(R.string.import_too_short, preview.tooShort), Tokens.Type.body, p.textSecondary)
                     if (preview.recording > 0) TokenText(stringResource(R.string.import_unfinished, preview.recording), Tokens.Type.body, p.textSecondary)
                 }
             }
             PrimaryButton(stringResource(R.string.import_button), enabled = preview.importCount > 0 && !busy) { onImport() }
-            SecondaryButton(stringResource(R.string.cancel), enabled = !busy) { onCancel() }
+            androidx.compose.material3.TextButton(onClick = onCancel, enabled = !busy,
+                modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = Tokens.Size.minTouch.dp)) {
+                androidx.compose.material3.Text(stringResource(R.string.cancel), color = p.accentText, style = Tokens.Type.button.style())
+            }
         }
     }
     }

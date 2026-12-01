@@ -102,9 +102,10 @@ adb shell am start -W --ei rp.mapParts 255 --es rp.tab map -n "$pkg/$activity"
 shot 8-my-map 6
 adb shell am start -W --ez rp.pro true --es rp.tab map -n "$pkg/$activity"
 shot 9-my-map-pro 8
-adb shell input swipe 540 1600 540 500 400
+read -r W H < <(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
+adb shell input swipe $((W / 2)) $((H * 4 / 5)) $((W / 2)) $((H / 5)) 400
 shot 10-my-map-pro-below 3
-adb shell input swipe 540 1600 540 500 400
+adb shell input swipe $((W / 2)) $((H * 4 / 5)) $((W / 2)) $((H / 5)) 400
 sleep 1
 tap_text "Share my map"
 shot 11-share-my-map 6

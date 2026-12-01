@@ -174,6 +174,10 @@
     <string name="credits">Credits</string>
     <string name="credits_map_data">Map data</string>
     <string name="credits_map_data_text">Made with Natural Earth. Free vector and raster map data at naturalearthdata.com. Natural Earth I land cover raster for the Terrain card.</string>
+    <string name="credits_photos">Photos</string>
+    <string name="credits_photos_text">The Print card\'s sample backdrops: the night sky over Moab and Highway 191 by Arches National Park (US National Park Service, public domain) and a bright cloud sky by Trixia Lao (CC0).</string>
+    <string name="storage_unavailable">Storage unavailable</string>
+    <string name="storage_unavailable_message">RoadPrint can’t save trips right now, so recording is turned off. Restart the app or free up space on your phone.</string>
     <string name="credits_fonts">Fonts</string>
     <string name="credits_fonts_text">Inter by the Inter Project Authors and Barlow Condensed by Jeremy Tribby, under the SIL Open Font License 1.1.</string>
     <string name="debug_add_sample">Add sample trip (debug)</string>

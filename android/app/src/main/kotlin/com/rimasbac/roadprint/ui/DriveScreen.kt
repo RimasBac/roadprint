@@ -80,6 +80,9 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
     var unit by remember { mutableStateOf("km") }
     var alert by remember { mutableStateOf<LocationAlert?>(null) }
     var located by remember { mutableStateOf(hasAnyLocation(context)) }
+    val resumes by AppLifecycle.resumes.collectAsState()
+    LaunchedEffect(resumes) { located = hasAnyLocation(context) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(changed) {
         unit = CoreRepo.unit()
         rows = runCatching { CoreRepo.list() }.getOrDefault(emptyList())
@@ -90,14 +93,20 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
         CoreRepo.locationAsked = true
         located = hasAnyLocation(context)
         when {
-            granted[Manifest.permission.ACCESS_FINE_LOCATION] == true -> RecordingService.send(context, RecordingService.ACTION_START)
+            granted[Manifest.permission.ACCESS_FINE_LOCATION] == true -> {
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                RecordingService.send(context, RecordingService.ACTION_START)
+            }
             granted[Manifest.permission.ACCESS_COARSE_LOCATION] == true -> alert = LocationAlert.PreciseOff
             else -> alert = LocationAlert.Off
         }
     }
     fun start() {
         when {
-            hasFineLocation(context) -> RecordingService.send(context, RecordingService.ACTION_START)
+            hasFineLocation(context) -> {
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                RecordingService.send(context, RecordingService.ACTION_START)
+            }
             hasAnyLocation(context) -> alert = LocationAlert.PreciseOff
             else -> {
                 val ask = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -115,10 +124,14 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
         ) {
             TokenText(stringResource(R.string.drive_title), Tokens.Type.screenTitle)
             when (val s = state) {
-                is Recording.Active, Recording.Ending -> RecordingBlock(s, onEnd = { RecordingService.send(context, RecordingService.ACTION_END) })
+                is Recording.Active, Recording.Ending -> RecordingBlock(s, onEnd = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    RecordingService.send(context, RecordingService.ACTION_END)
+                })
                 else -> Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp)) {
                     PrimaryButton(stringResource(R.string.start_trip), enabled = s !is Recording.Starting) { start() }
-                    if (!located && rows != null) {
+                    // "Off" only once the driver has said no; before the first ask, GPS connects after Start.
+                    if (!located && CoreRepo.locationAsked && rows != null) {
                         TokenText(stringResource(R.string.location_off_idle), Tokens.Type.body, p.textSecondary)
                     } else {
                         TokenText(stringResource(R.string.gps_connects), Tokens.Type.statLabel, p.textSecondary)

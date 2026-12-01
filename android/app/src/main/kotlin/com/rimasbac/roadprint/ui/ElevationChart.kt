@@ -78,11 +78,11 @@ fun ElevationChart(profile: Profile) {
             Canvas(
                 Modifier.fillMaxWidth().height(Tokens.Size.chartHeight.dp).padding(top = 16.dp)
                     .pointerInput(profile) {
-                        detectDragGestures(onDragStart = { pick(it.x, size.width.toFloat()) }, onDragEnd = { scrub = null }, onDragCancel = { scrub = null }) { change, _ ->
+                        detectDragGestures(onDragStart = { pick(it.x, size.width.toFloat()) }, onDragEnd = { scrub = null; lastUnit = -1 }, onDragCancel = { scrub = null; lastUnit = -1 }) { change, _ ->
                             pick(change.position.x, size.width.toFloat())
                         }
                     }
-                    .pointerInput(profile) { detectTapGestures(onPress = { pick(it.x, size.width.toFloat()); tryAwaitRelease(); scrub = null }) },
+                    .pointerInput(profile) { detectTapGestures(onPress = { pick(it.x, size.width.toFloat()); tryAwaitRelease(); scrub = null; lastUnit = -1 }) },
             ) {
                 val axisStyle = Tokens.Type.axis.style().copy(color = p.textSecondary)
                 val labelRoom = 14.dp.toPx()
@@ -106,9 +106,12 @@ fun ElevationChart(profile: Profile) {
                     drawPath(area, Brush.verticalGradient(listOf(p.route.copy(alpha = p.elevationFillOpacity), p.route.copy(alpha = 0f)), endY = plotH))
                     drawPath(line, p.route, style = Stroke(Tokens.Stroke.chartLine.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
-                val summit = Offset(x(profile.summit.distance), y(profile.summit.altitude))
-                drawCircle(p.card, Tokens.Size.chartDot.dp.toPx() + Tokens.Stroke.chartDotRing.dp.toPx(), summit)
-                drawCircle(p.route, Tokens.Size.chartDot.dp.toPx(), summit)
+                // chartDot is the dot's diameter (iOS Circle().frame(width: chartDot)); hidden while scrubbing.
+                if (scrub == null) {
+                    val summit = Offset(x(profile.summit.distance), y(profile.summit.altitude))
+                    drawCircle(p.card, (Tokens.Size.chartDot / 2 + Tokens.Stroke.chartDotRing).dp.toPx(), summit)
+                    drawCircle(p.route, (Tokens.Size.chartDot / 2).dp.toPx(), summit)
+                }
                 // X tick labels: first top-leading, last top-trailing, the rest centred.
                 profile.xTicks.forEachIndexed { i, t ->
                     val text = Format.tick(context, t.value, t.unit, t.isThousands, i == profile.xTicks.lastIndex)
@@ -119,7 +122,7 @@ fun ElevationChart(profile: Profile) {
                 scrub?.let { s ->
                     val sx = x(s.distance)
                     drawLine(p.text.copy(alpha = Tokens.Opacity.scrubRule), Offset(sx, 0f), Offset(sx, plotH), strokeWidth = 1f)
-                    drawCircle(p.route, Tokens.Size.chartDot.dp.toPx(), Offset(sx, y(s.altitude)))
+                    drawCircle(p.route, (Tokens.Size.chartDot / 2).dp.toPx(), Offset(sx, y(s.altitude)))
                 }
             }
         }

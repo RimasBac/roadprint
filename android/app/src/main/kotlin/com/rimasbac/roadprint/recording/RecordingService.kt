@@ -39,11 +39,18 @@ class RecordingService : Service(), LocationListener {
         const val ACTION_START = "com.rimasbac.roadprint.START"
         const val ACTION_RESUME = "com.rimasbac.roadprint.RESUME"
         const val ACTION_END = "com.rimasbac.roadprint.END"
+        /** The open trip was ended elsewhere (recovery): stop listening without ending it again. */
+        const val ACTION_STOP = "com.rimasbac.roadprint.STOP"
         private const val CHANNEL = "recording"
         private const val NOTIFICATION_ID = 1
 
         fun send(context: Context, action: String) {
             context.startForegroundService(Intent(context, RecordingService::class.java).setAction(action))
+        }
+
+        /** After a recovery choice ended the trip: stop capture if it was resumed, else just go idle. */
+        fun stopCapture(context: Context) {
+            if (RecordingState.flow.value is Recording.Active) send(context, ACTION_STOP) else RecordingState.set(Recording.Idle)
         }
     }
 
@@ -83,12 +90,19 @@ class RecordingService : Service(), LocationListener {
                         RecordingState.set(Recording.Idle)
                         stopSelf()
                     } else {
-                        RecordingState.set(Recording.Active(trip.startedAtMs))
+                        // iOS starts the GPS wait from the resumed session, not from the trip's start.
+                        RecordingState.set(Recording.Active(trip.startedAtMs, lastFixMs = System.currentTimeMillis()))
                         listen()
                     }
                 } catch (e: Throwable) {
                     fail(e)
                 }
+            }
+            ACTION_STOP -> {
+                stopListening()
+                RecordingState.set(Recording.Idle)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
             }
             ACTION_END -> {
                 RecordingState.set(Recording.Ending)

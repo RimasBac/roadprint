@@ -78,11 +78,13 @@ class MainActivity : ComponentActivity() {
         val p = LocalPalette.current
         var ready by remember { mutableStateOf(CoreRepo.ready.isCompleted) }
         var showLoading by remember { mutableStateOf(false) }
+        var storageError by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(Unit) {
             launch { delay(300); showLoading = true }
-            runCatching { CoreRepo.ready.await() }
+            runCatching { CoreRepo.ready.await() }.onFailure { storageError = it.message ?: it.toString() }
             ready = true
         }
+        storageError?.let { StorageUnavailableScreen(it); return }
         if (!ready) {
             if (showLoading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 TokenText(stringResource(R.string.loading_trips), Tokens.Type.body)
@@ -147,12 +149,18 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        BackHandler(enabled = summaryTrip != null) { summaryTrip = null }
         summaryTrip?.let { id ->
             Box(Modifier.fillMaxSize().background(p.background)) {
                 TripDetailScreen(id, summary = true, onClose = { summaryTrip = null }, onDeleted = { summaryTrip = null })
             }
         }
         recovery?.let { RecoverySheet(it, onOpenTrip = ::openTrip) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AppLifecycle.resumed()
     }
 
     override fun onNewIntent(intent: Intent) {
