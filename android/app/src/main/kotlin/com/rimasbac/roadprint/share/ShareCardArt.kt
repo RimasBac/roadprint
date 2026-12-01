@@ -3,7 +3,6 @@ package com.rimasbac.roadprint.share
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
@@ -123,7 +122,7 @@ object ShareCardArt {
             val drawn = trimmed(recorded, progress)
             if (drawn.first.isNotEmpty()) {
                 for ((width, blur, opacity) in listOf(Triple(30f, 15f, 0.16f), Triple(13f, 7f, 0.38f), Triple(7f, 2.5f, 0.7f))) {
-                    val halo = stroke(width, Tokens.Night.route.argb(opacity)).apply { maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL) }
+                    val halo = stroke(width, Tokens.Night.route.argb(opacity)).apply { maskFilter = gaussian(blur) }
                     drawn.first.forEach { c.drawPath(it, halo) }
                 }
                 val core = stroke(3.3f, Tokens.Night.route.argb())
@@ -132,7 +131,7 @@ object ShareCardArt {
             }
             val tip = drawn.second
             if (progress > 0f && progress < 1f && tip != null) {
-                c.drawCircle(tip[0], tip[1], 13.33f, fill(Tokens.Night.heat5.argb(0.45f)).apply { maskFilter = BlurMaskFilter(5.33f, BlurMaskFilter.Blur.NORMAL) })
+                c.drawCircle(tip[0], tip[1], 13.33f, fill(Tokens.Night.heat5.argb(0.45f)).apply { maskFilter = gaussian(5.33f) })
                 c.drawCircle(tip[0], tip[1], 2.33f, fill(android.graphics.Color.WHITE))
             }
             marks(context, c, scene, recorded, card, t, night, motion)
@@ -145,13 +144,21 @@ object ShareCardArt {
             c.restore()
         }
 
-        // The number at 1150 px, the places at 1222 px, the chips from 1262 px.
+        // The number at 1150 px, the places at 1222 px, the chips from 1262 px. The number and its unit shrink
+        // together to fit between x 21 and the right margin, never below half (iOS minimumScaleFactor 0.5).
         val number = textPaint(barlow(context), 100f, Tokens.Night.text, tracking = -0.67f)
         val unit = textPaint(barlow(context), 26f, Tokens.Night.accentText, tracking = 1f)
         val numberX = MARGIN - 3f
+        val unitText = t.distanceUnit.uppercase()
+        val maxWidth = WIDTH - numberX - MARGIN
+        val words = number.measureText(t.distanceValue) + unit.measureText(unitText)
+        if (words + 6f > maxWidth && words > 0f) {
+            val s = max(0.5f, (maxWidth - 6f) / words)
+            number.textSize *= s; unit.textSize *= s
+        }
         val finalWidth = number.measureText(t.distanceValue)
         c.drawText(t.distanceText(progress), numberX, 383.33f + shift, number)
-        c.drawText(t.distanceUnit.uppercase(), numberX + finalWidth + 6f, 383.33f + shift, unit)
+        c.drawText(unitText, numberX + finalWidth + 6f, 383.33f + shift, unit)
 
         val subtitle = textPaint(inter(context, 600), 14f, Tokens.Night.text)
         fit(subtitle, t.subtitle, WIDTH - 2 * MARGIN, 0.6f)
@@ -226,7 +233,7 @@ object ShareCardArt {
             drawn.first.forEach { c.drawPath(it, route) }
             val tip = drawn.second
             if (progress > 0f && progress < 1f && tip != null) {
-                c.drawCircle(tip[0], tip[1], 9f, fill(Tokens.Day.route.argb(0.45f)).apply { maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL) })
+                c.drawCircle(tip[0], tip[1], 9f, fill(Tokens.Day.route.argb(0.45f)).apply { maskFilter = gaussian(4f) })
                 c.drawCircle(tip[0], tip[1], 2.33f, fill(Tokens.Day.routeEdge.argb()))
             }
             marks(context, c, scene, recorded, card, t, paper, motion)
