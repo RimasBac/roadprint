@@ -19,6 +19,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,11 +76,23 @@ import java.io.File
 /** A style in the strip: its core name, its label and its bundled thumbnail. */
 private data class CardStyle(val id: String, val name: Int, val thumbnail: String)
 
-/** The picture cards so far. Print (B4) and Terrain (B7, Pro) join the strip in later batches. */
+/** The picture cards so far. Terrain (B7, Pro) joins the strip with the tile client. */
 private val styles = listOf(
     CardStyle("nightHighway", R.string.style_night_highway, "nightHighway.jpg"),
     CardStyle("roadAtlas", R.string.style_road_atlas, "roadAtlas.jpg"),
+    CardStyle("print", R.string.style_print, "print.jpg"),
 )
+
+/** The Print card's state: what it sits on and which details are switched off. */
+private class PrintState {
+    var backdrop by mutableStateOf(PrintBackdrop.NightSky)
+    var photo by mutableStateOf<android.graphics.Bitmap?>(null)
+    var hideElevation by mutableStateOf(false)
+    val hiddenStats = androidx.compose.runtime.mutableStateListOf<String>()
+    /** The layout for the current ink and details, and the preview picture. */
+    var layout by mutableStateOf<JSONObject?>(null)
+    var preview by mutableStateOf<android.graphics.Bitmap?>(null)
+}
 
 /**
  * Share a trip as a picture (iOS ShareCardSheet, SCREENS S1): the big preview (swipe it to change style),
@@ -95,9 +114,27 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
     val cards = remember { mutableStateMapOf<String, Pair<JSONObject, CardTexts>>() }
     val pager = rememberPagerState { styles.size }
     var sharing by remember { mutableStateOf(false) }
+    val print = remember { PrintState() }
     LaunchedEffect(tripId) {
         for (style in styles) {
             runCatching { CoreRepo.shareCard(tripId, style.id, areaFormat) }.onSuccess { cards[style.id] = it to CardTexts.make(context, it) }
+        }
+    }
+    val printCard = cards["print"]?.first
+    LaunchedEffect(printCard, print.backdrop, print.photo, print.hideElevation, print.hiddenStats.toList()) {
+        val card = printCard ?: return@LaunchedEffect
+        val ink = print.backdrop.ink(print.photo)
+        val layout = runCatching {
+            CoreRepo.printLayout(tripId, PrintCardContent.strings(context, card).toString(), ink, print.hideElevation, print.hiddenStats.toList())
+        }.getOrNull() ?: return@LaunchedEffect
+        print.layout = layout
+        print.preview = withContext(Dispatchers.Default) {
+            PrintCardArt.render(context, layout, card.optJSONObject("mainRoad"), PrintAssets.backdrop(context, print.backdrop, print.photo), scale = 0.5f)
+        }
+    }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            withContext(Dispatchers.IO) { PrintAssets.photo(context, uri) }?.let { print.photo = it; print.backdrop = PrintBackdrop.Photo }
         }
     }
 
@@ -111,17 +148,38 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
         Column(Modifier.weight(1f).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CardPreview(styles[page], cards[styles[page].id])
+                    if (styles[page].id == "print") PrintPreview(print.preview, styles[page])
+                    else CardPreview(styles[page], cards[styles[page].id])
                 }
             }
             StyleStrip(pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
-            val current = cards[styles[pager.currentPage].id]
-            PrimaryButton(stringResource(R.string.share), enabled = current != null && !sharing) {
-                val card = current ?: return@PrimaryButton
-                sharing = true
-                scope.launch {
-                    runCatching { sharePicture(context, styles[pager.currentPage].id, card.first, card.second) }
-                    sharing = false
+            val style = styles[pager.currentPage].id
+            if (style == "print") {
+                BackdropRow(print.backdrop, hasPhoto = print.photo != null) { b ->
+                    if (b == PrintBackdrop.Photo) photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    else print.backdrop = b
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
+                    printCard?.let { DetailsMenu(context, it, print, Modifier.weight(1f)) }
+                    PrimaryButton(stringResource(if (print.backdrop == PrintBackdrop.Clear) R.string.share_sticker else R.string.share),
+                        Modifier.weight(1f), enabled = print.layout != null && !sharing) {
+                        val layout = print.layout ?: return@PrimaryButton
+                        sharing = true
+                        scope.launch {
+                            runCatching { sharePrint(context, layout, printCard?.optJSONObject("mainRoad"), print.backdrop, print.photo) }
+                            sharing = false
+                        }
+                    }
+                }
+            } else {
+                val current = cards[style]
+                PrimaryButton(stringResource(R.string.share), enabled = current != null && !sharing) {
+                    val card = current ?: return@PrimaryButton
+                    sharing = true
+                    scope.launch {
+                        runCatching { sharePicture(context, style, card.first, card.second) }
+                        sharing = false
+                    }
                 }
             }
         }
@@ -186,6 +244,75 @@ private fun StyleStrip(selected: Int, onSelect: (Int) -> Unit) {
             }
         }
     }
+}
+
+/** The Print picture as it will be shared, scaled to fit; the thumbnail while it is laid out. */
+@Composable
+private fun PrintPreview(preview: android.graphics.Bitmap?, style: CardStyle) {
+    val context = LocalContext.current
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(20.dp)
+    val description = stringResource(R.string.share_card_preview)
+    Box(Modifier.aspectRatio(ShareCardArt.WIDTH / ShareCardArt.HEIGHT).clip(shape).border(0.5.dp, p.border, shape)
+        .background(Tokens.Night.background).semantics { contentDescription = description }) {
+        if (preview != null) Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        else thumbnail(context, style.thumbnail)?.let { Image(it, null, Modifier.fillMaxSize().blur(6.dp).alpha(0.6f), contentScale = ContentScale.Crop) }
+    }
+}
+
+/** Backdrop chips (iOS PrintBackdropRow): Inter SemiBold 13, height 32; the chosen one in Night.route. */
+@Composable
+private fun BackdropRow(selected: PrintBackdrop, hasPhoto: Boolean, onSelect: (PrintBackdrop) -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 34.dp), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        for (b in PrintBackdrop.entries) {
+            val on = b == selected && (b != PrintBackdrop.Photo || hasPhoto)
+            Box(Modifier.height(32.dp).background(if (on) Tokens.Night.route else p.card, CircleShape)
+                .then(if (on) Modifier else Modifier.border(1.dp, p.border, CircleShape))
+                .clickable { onSelect(b) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(b.label), maxLines = 1, style = TextStyle(fontFamily = Fonts.inter, fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp, color = if (on) Tokens.Night.background else p.text))
+            }
+        }
+    }
+}
+
+/** "Details": switch the elevation strip and each stat on or off. */
+@Composable
+private fun DetailsMenu(context: Context, card: JSONObject, print: PrintState, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        com.rimasbac.roadprint.design.SecondaryButton(stringResource(R.string.details), Modifier.fillMaxWidth()) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (card.optBoolean("routeHasAltitude")) {
+                DropdownMenuItem(text = { Text((if (print.hideElevation) "    " else "\u2713  ") + stringResource(R.string.elevation)) },
+                    onClick = { print.hideElevation = !print.hideElevation })
+            }
+            for ((label, _) in PrintCardContent.stats(context, card)) {
+                val hidden = label in print.hiddenStats
+                DropdownMenuItem(text = { Text((if (hidden) "    " else "\u2713  ") + label.replaceFirstChar { it.titlecase() }) },
+                    onClick = { if (hidden) print.hiddenStats.remove(label) else print.hiddenStats.add(label) })
+            }
+        }
+    }
+}
+
+/** The Print PNG: opaque over the backdrop, or a transparent sticker for Clear. */
+private suspend fun sharePrint(context: Context, layout: JSONObject, road: JSONObject?, backdrop: PrintBackdrop, photo: android.graphics.Bitmap?) {
+    val file = withContext(Dispatchers.Default) {
+        val bitmap = PrintCardArt.render(context, layout, road, PrintAssets.backdrop(context, backdrop, photo))
+        val dir = File(context.cacheDir, "cards").apply { mkdirs() }
+        File(dir, "RoadPrint-print-${backdrop.id}.png").also { f -> f.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newUri(context.contentResolver, context.getString(R.string.share_card_preview), uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
 }
 
 /** Writes the 1080 × 1920 PNG and opens the share sheet (iOS ShareLink, preview "RoadPrint trip card"). */

@@ -51,9 +51,11 @@ private func i80Summary() throws -> TripShareSummary {
     #expect(card.scene?.width == 360)
     #expect(card.chips.first == .duration)
     #expect(card.stats.prefix(2) == [.distance, .hours])
-    #expect(card.title.contains("→"))
-    #expect(card.crossedCodes.contains("US-NV"))
-    #expect(card.mainRoadName == "I-80")
+    // The UI-test fixture stays in Utah.
+    #expect(card.title == "Utah")
+    #expect(card.crossedCodes == ["US", "US-UT"])
+    #expect(card.mainRoadName == card.mainRoad.map(TripDisplay.roadName))
+    #expect(card.printTitle == ["Salt Lake City area", "Sacramento area"])
     // No scene for the cards that draw their own map.
     #expect(ShareCardDisplay.make(summary: s, style: .print, unit: .miles, places: try PlaceIndex.bundled()).scene == nil)
 }

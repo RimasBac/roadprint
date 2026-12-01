@@ -222,3 +222,28 @@ private func ms(_ data: Data) throws -> Double {
         #expect((f["filter"] as? [String: Any])?["road"] == nil)
     }
 }
+
+private struct FixedMeasurer: CardTextMeasuring {
+    func ink(_ text: String, style: CardTextStyle) -> CardInkBox {
+        CardInkBox(x: 0, width: Double(text.count) * style.size * 0.55, top: -style.size * 0.72, bottom: 0)
+    }
+}
+
+@Suite(.serialized) struct PrintCardFacadeTests {
+    @Test func printLayoutHasArtAndColours() async throws {
+        let folder = tempFolder()
+        let layout = try await onPlainThread { () throws -> Data in
+            let core = try openCore(folder)
+            let id = (try object(core.importFile(gpx(), fileName: "i80.gpx"))["ids"] as! [String])[0]
+            let strings = #"{"from":"Utah","to":"California","date":"Wednesday, November 4","wordmark":"RoadPrint","startLabel":"Salt Lake City area","endLabel":"Sacramento area","distanceValue":"649","distanceUnit":"MILES","stats":[["Moving time","10h 22m"],["states","3"]],"elevationKicker":"Elevation","summitLabel":"Highest point · 7,238 ft","signAspect":1.0}"#
+            return try core.printLayout(id: id, strings: Data(strings.utf8), ink: "light", hideElevation: false, hiddenStats: ["states"],
+                                        timeZone: "UTC", measurer: FixedMeasurer())
+        }
+        let o = try object(layout)
+        let art = o["art"] as? [[String: Any]] ?? []
+        #expect(art.contains { $0["type"] as? String == "text" })
+        #expect(art.contains { $0["type"] as? String == "sign" })
+        #expect(!art.contains { ($0["string"] as? String) == "STATES" })
+        #expect((o["colors"] as? [String: String])?["route"] != nil)
+    }
+}

@@ -350,6 +350,9 @@ public final class AndroidCore: @unchecked Sendable {
         return e
     }
 
+    /// The stored trip with this ID (for the facade's other files).
+    func trip(_ id: String) throws -> Trip { try find(id, in: current()) }
+
     private func current() throws -> State {
         guard let s = lock.withLock({ state }) else { throw AndroidCoreError.notOpen }
         return s

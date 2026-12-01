@@ -117,6 +117,54 @@ public func coreMyMapCard(_ env: Env, _ thiz: jobject?, _ unit: jstring?, _ filt
     bytes(env) { try core.myMapCard(unit: string(env, unit), filter: data(env, filter), pro: pro != 0, timeZone: string(env, timeZone)) }
 }
 
+/// Measures card text with the app's fonts: calls `Core.ink(text, family, weight, size, tracking)` → float[4]
+/// (x, width, top, bottom). Used only on the calling JNI thread, inside one export.
+final class JNIMeasurer: CardTextMeasuring, @unchecked Sendable {
+    private let env: Env
+    private let cls: jclass
+    private let method: jmethodID
+    private var cache: [String: CardInkBox] = [:]
+
+    init?(_ env: Env) {
+        guard let jni = env.pointee?.pointee, let cls = jni.FindClass!(env, "com/rimasbac/roadprint/core/Core"),
+              let method = jni.GetStaticMethodID!(env, cls, "ink", "(Ljava/lang/String;Ljava/lang/String;IFF)[F") else { return nil }
+        self.env = env
+        self.cls = cls
+        self.method = method
+    }
+
+    func ink(_ text: String, style: CardTextStyle) -> CardInkBox {
+        let key = "\(style.family)|\(style.weight)|\(style.size)|\(style.tracking)|\(text)"
+        if let box = cache[key] { return box }
+        guard let jni = env.pointee?.pointee else { return .empty }
+        let jtext = jni.NewStringUTF!(env, text)
+        let jfamily = jni.NewStringUTF!(env, style.family)
+        var args = [jvalue(l: jtext), jvalue(l: jfamily), jvalue(i: jint(style.weight)), jvalue(f: jfloat(style.size)), jvalue(f: jfloat(style.tracking))]
+        let result = args.withUnsafeMutableBufferPointer { jni.CallStaticObjectMethodA!(env, cls, method, $0.baseAddress) }
+        var out = [jfloat](repeating: 0, count: 4)
+        if let result {
+            jni.GetFloatArrayRegion!(env, result, 0, 4, &out)
+            jni.DeleteLocalRef!(env, result)
+        }
+        jni.DeleteLocalRef!(env, jtext)
+        jni.DeleteLocalRef!(env, jfamily)
+        let box = out[1] <= 0 ? CardInkBox.empty : CardInkBox(x: Double(out[0]), width: Double(out[1]), top: Double(out[2]), bottom: Double(out[3]))
+        cache[key] = box
+        return box
+    }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_printLayout")
+public func corePrintLayout(_ env: Env, _ thiz: jobject?, _ id: jstring?, _ strings: jbyteArray?, _ ink: jstring?,
+                            _ hideElevation: jboolean, _ hiddenStats: jbyteArray?, _ timeZone: jstring?) -> jbyteArray? {
+    bytes(env) {
+        guard let measurer = JNIMeasurer(env) else { throw AndroidCore.AndroidCoreError.badInput("measurer") }
+        let hidden = (try? JSONSerialization.jsonObject(with: data(env, hiddenStats)) as? [String]) ?? []
+        return try core.printLayout(id: string(env, id), strings: data(env, strings), ink: string(env, ink), hideElevation: hideElevation != 0,
+                                    hiddenStats: hidden, timeZone: string(env, timeZone), measurer: measurer)
+    }
+}
+
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_exportNames")
 public func coreExportNames(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
     bytes(env) { try core.exportNames() }

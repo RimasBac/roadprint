@@ -13,6 +13,8 @@ for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
   adb shell pm grant "$pkg" "android.permission.$p" || true
 done
 adb logcat -c
+# A live log, saved as it goes, so a crash that takes the emulator down still leaves its last lines.
+adb logcat -v time > "$out/logcat-live.txt" 2>/dev/null &
 
 shot() { sleep "$2"; adb exec-out screencap -p > "$out/$1.png"; echo "screenshot $1"; }
 tap_text() {
@@ -39,6 +41,12 @@ tap_text "Share trip card"
 shot 2b-share-night-highway 6
 tap_text "Road Atlas"
 shot 2c-share-road-atlas 4
+tap_text "Print"
+shot 2c2-share-print 6
+tap_text "Bright sky"
+shot 2c3-share-print-bright 5
+tap_text "Road Atlas"
+sleep 2
 tap_text "Share"
 shot 2d-share-picture 4
 adb shell input keyevent KEYCODE_BACK

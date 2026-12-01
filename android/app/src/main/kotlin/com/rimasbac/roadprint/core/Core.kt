@@ -27,7 +27,13 @@ internal object Core {
     external fun shareCard(id: String, unit: String, style: String, areaFormat: String, timeZone: String): ByteArray
     external fun myMap(unit: String, filter: ByteArray, pro: Boolean, width: Double, timeZone: String): ByteArray
     external fun myMapCard(unit: String, filter: ByteArray, pro: Boolean, timeZone: String): ByteArray
+    external fun printLayout(id: String, strings: ByteArray, ink: String, hideElevation: Boolean, hiddenStats: ByteArray, timeZone: String): ByteArray
     external fun exportNames(): ByteArray
+
+    /** Called by the core while it lays out the Print card: the ink box of `text` with the app's fonts. */
+    @JvmStatic
+    fun ink(text: String, family: String, weight: Int, size: Float, tracking: Float): FloatArray =
+        com.rimasbac.roadprint.share.CardFonts.ink(text, family, weight, size, tracking)
     external fun exportJSON(appVersion: String): ByteArray
     external fun exportGPX(): ByteArray
     external fun importPreview(file: ByteArray, name: String): ByteArray

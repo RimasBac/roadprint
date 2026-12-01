@@ -129,6 +129,10 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
     public var mapHeight: Double
     public var scene: MapScene?
     public var elevation: ShareCardElevationShape?
+    /// The Print card's two title names: first and last region (or country); one region gives the area names.
+    public var printTitle: [String]
+    /// The Print card shows the highest point only when the route has altitudes.
+    public var routeHasAltitude: Bool
 
     /// "Utah → California".
     public static func title(_ places: TripPlaces) -> String {
@@ -149,6 +153,15 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
         case "CA": return (count, one ? "province" : "provinces")
         default: return (count, one ? "region" : "regions")
         }
+    }
+
+    /// iOS PrintCardContent.title.
+    public static func printTitle(_ places: TripPlaces, startLabel: String?, endLabel: String?) -> [String] {
+        let refs = places.regions.count >= 2 ? places.regions
+            : places.countries.count >= 2 ? places.countries
+            : places.regions.isEmpty ? places.countries : places.regions
+        if let first = refs.first?.name, let last = refs.last?.name, first != last { return [first, last] }
+        return [startLabel ?? refs.first?.name ?? "", endLabel ?? refs.last?.name ?? ""]
     }
 
     public static func make(summary: TripShareSummary, style: ShareCardStyleID, unit: DistanceUnit, places: PlaceIndex?,
@@ -186,6 +199,8 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
             mainRoad: summary.mainRoad, mainRoadName: summary.mainRoad.map(TripDisplay.roadName),
             summitName: summary.summit.flatMap(NamedSummit.name(at:)),
             shift: ShareCardGeometry.shift(style, hasElevation: elevation != nil),
-            mapTop: layout.top, mapHeight: layout.height, scene: scene, elevation: elevation)
+            mapTop: layout.top, mapHeight: layout.height, scene: scene, elevation: elevation,
+            printTitle: printTitle(summary.places, startLabel: startLabel, endLabel: endLabel),
+            routeHasAltitude: summary.route?.contains(where: { $0.points.contains { $0.altitude != nil } }) == true)
     }
 }

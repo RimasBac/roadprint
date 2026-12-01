@@ -78,6 +78,7 @@ object CoreRepo {
     fun open(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
+        com.rimasbac.roadprint.share.CardFonts.init(appContext)
         scope.launch {
             try {
                 fun asset(name: String) = appContext.assets.open(name).use { it.readBytes() }
@@ -216,6 +217,12 @@ object CoreRepo {
     suspend fun myMapCard(filter: String, pro: Boolean): JSONObject {
         val unit = unit()
         return call { JSONObject(String(Core.myMapCard(unit, filter.toByteArray(), pro, java.util.TimeZone.getDefault().id))) }
+    }
+
+    /** The core's Print card layout for `ink` ("light"/"dark"), raw. `strings` as PrintCardContent.strings builds it. */
+    suspend fun printLayout(id: String, strings: String, ink: String, hideElevation: Boolean, hiddenStats: List<String>): JSONObject = call {
+        JSONObject(String(Core.printLayout(id, strings.toByteArray(), ink, hideElevation, JSONArray(hiddenStats).toString().toByteArray(),
+            java.util.TimeZone.getDefault().id)))
     }
 
     // MARK: your data (iOS ImportExportService)

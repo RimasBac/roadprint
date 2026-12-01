@@ -74,6 +74,8 @@ val copyRoadSigns = tasks.register<Sync>("copyRoadSigns") {
     from("../../Design/road-signs") { include("*.svg", "signs.json"); into("roadsigns") }
     // The share-sheet style thumbnails (iOS App/Resources/ShareStyles).
     from("../../App/Resources/ShareStyles") { include("*.jpg"); into("sharestyles") }
+    // The Print card's sample backdrops (iOS App/Resources/ShareBackdrops).
+    from("../../App/Resources/ShareBackdrops") { include("*.jpg"); into("sharebackdrops") }
     into(signAssets)
 }
 android.sourceSets.getByName("main").assets.srcDir(signAssets.get().asFile)
