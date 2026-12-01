@@ -79,6 +79,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** Debug only (CI smoke test `--ei rp.mapParts n`): which My map sections to draw, as bits. */
+object MapDebug { var parts = 0xFF }
+
+private fun part(bit: Int) = MapDebug.parts and bit != 0
+
 /** The driver's My map filter (core HeatMapFilter). */
 data class MapFilter(val area: String? = null, val period: String = "last30Days", val year: Int? = null,
                      val placeCode: String? = null, val road: String? = null) {
@@ -142,7 +147,7 @@ private fun Header(d: JSONObject?, onShare: () -> Unit) {
             TokenText(stringResource(R.string.my_map), Tokens.Type.screenTitle)
             TokenText(subtitle(d), Tokens.Type.subtitle, p.textSecondary)
         }
-        if (d?.optBoolean("canShare") == true && d.getString("state") == "map") {
+        if (part(128) && d?.optBoolean("canShare") == true && d.getString("state") == "map") {
             val label = stringResource(R.string.share_my_map)
             Box(Modifier.size(Tokens.Size.minTouch.dp).background(p.card, CircleShape).border(1.dp, p.border, CircleShape)
                 .clickable(onClick = onShare).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
@@ -193,17 +198,17 @@ private fun MapContent(d: JSONObject, filter: MapFilter, pro: Boolean, unit: Str
     val period = applied.getString("period")
     val areas = strings(d.getJSONArray("areas"))
     val shownArea = d.optString("shownArea").ifEmpty { null }
-    if (areas.size > 1 && shownArea != null) {
+    if (part(1) && areas.size > 1 && shownArea != null) {
         Segmented(areas.map { areaName(it) }, areas.indexOf(shownArea)) { i ->
             // Places and roads belong to one part of the world.
             onFilter(filter.copy(area = areas[i], placeCode = null, road = null))
         }
     }
-    Segmented(listOf(stringResource(R.string.last_30_days), stringResource(R.string.all_time)), if (period == "allTime") 1 else 0,
+    if (part(1)) Segmented(listOf(stringResource(R.string.last_30_days), stringResource(R.string.all_time)), if (period == "allTime") 1 else 0,
         locked = if (pro) null else 1) { i ->
         if (i == 1 && !pro) onPaywall() else onFilter(filter.copy(period = if (i == 1) "allTime" else "last30Days"))
     }
-    Chips(d, applied, filter, pro, onFilter, onPaywall)
+    if (part(2)) Chips(d, applied, filter, pro, onFilter, onPaywall)
     if (d.getString("state") == "noMatch") {
         Column(Modifier.padding(vertical = Tokens.Space.xl.dp), verticalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
             TokenText(stringResource(R.string.no_trips_match), Tokens.Type.body, p.textSecondary)
@@ -216,7 +221,7 @@ private fun MapContent(d: JSONObject, filter: MapFilter, pro: Boolean, unit: Str
     // The map runs edge to edge.
     val aspect = d.getDouble("aspect").toFloat()
     val heat = d.optJSONObject("heat")
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    if (part(4)) BoxWithConstraints(Modifier.fillMaxWidth()) {
         Box(Modifier.requiredWidth(maxWidth + 40.dp).aspectRatio(aspect).background(p.background), contentAlignment = Alignment.Center) {
             if (heat == null) {
                 TokenText(stringResource(R.string.map_too_short), Tokens.Type.body, p.textSecondary, Modifier.padding(Tokens.Space.xl.dp))
@@ -225,10 +230,10 @@ private fun MapContent(d: JSONObject, filter: MapFilter, pro: Boolean, unit: Str
             }
         }
     }
-    Legend(d.getInt("legendMax"))
-    Stats(d, unit)
-    TopRoads(d, filter, pro, unit, onFilter, onPaywall)
-    com.rimasbac.roadprint.design.PrimaryButton(stringResource(R.string.share_my_map), Modifier.padding(top = Tokens.Space.s.dp)) { onShare() }
+    if (part(8)) Legend(d.getInt("legendMax"))
+    if (part(16)) Stats(d, unit)
+    if (part(32)) TopRoads(d, filter, pro, unit, onFilter, onPaywall)
+    if (part(64)) com.rimasbac.roadprint.design.PrimaryButton(stringResource(R.string.share_my_map), Modifier.padding(top = Tokens.Space.s.dp)) { onShare() }
 }
 
 @Composable

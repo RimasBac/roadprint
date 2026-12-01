@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
@@ -264,7 +265,9 @@ private fun PrintPreview(preview: android.graphics.Bitmap?, style: CardStyle) {
 @Composable
 private fun BackdropRow(selected: PrintBackdrop, hasPhoto: Boolean, onSelect: (PrintBackdrop) -> Unit) {
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 34.dp), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp),
+    // Scrolls when the four chips don't fit a narrow phone.
+    Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).defaultMinSize(minHeight = 34.dp),
+        horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp),
         verticalAlignment = Alignment.CenterVertically) {
         for (b in PrintBackdrop.entries) {
             val on = b == selected && (b != PrintBackdrop.Photo || hasPhoto)

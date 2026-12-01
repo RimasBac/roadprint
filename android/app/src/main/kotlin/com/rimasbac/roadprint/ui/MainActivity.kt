@@ -182,6 +182,7 @@ class MainActivity : ComponentActivity() {
     private fun handleDebug(intent: Intent?) {
         if (!BuildConfig.DEBUG || intent == null) return
         if (intent.hasExtra("rp.pro")) com.rimasbac.roadprint.pro.Pro.setDebug(intent.getBooleanExtra("rp.pro", false))
+        if (intent.hasExtra("rp.mapParts")) MapDebug.parts = intent.getIntExtra("rp.mapParts", 0xFF)
         intent.getStringExtra("rp.tab")?.let { debugTab.value = it }
         if (intent.getBooleanExtra("rp.importSample", false) && Samples.available(this)) {
             CoreRepo.didCompleteFirstLaunch = true

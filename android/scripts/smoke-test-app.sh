@@ -90,8 +90,15 @@ trips=$(count_trips)
 echo "trips listed after recording: $trips"
 [ "$trips" -ge 2 ] || { echo "::error::the recorded trip is not in the list ($trips)"; adb logcat -d > "$out/logcat.txt"; exit 1; }
 
+# My map one section at a time first (an emulator GPU crash here was traced section by section).
+for part in 128 1 2 4 8 16 32 64; do
+  adb shell am start -W --es rp.tab drive -n "$pkg/$activity" >/dev/null
+  sleep 1
+  adb shell am start -W --ei rp.mapParts "$part" --es rp.tab map -n "$pkg/$activity" >/dev/null
+  shot "8-map-part-$part" 4
+done
 # My map: free (last 30 days), then Pro (debug switch) with every trip and the filters.
-adb shell am start -W --es rp.tab map -n "$pkg/$activity"
+adb shell am start -W --ei rp.mapParts 255 --es rp.tab map -n "$pkg/$activity"
 shot 8-my-map 6
 adb shell am start -W --ez rp.pro true --es rp.tab map -n "$pkg/$activity"
 shot 9-my-map-pro 8
