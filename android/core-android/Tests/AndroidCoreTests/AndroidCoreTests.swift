@@ -247,3 +247,26 @@ private struct FixedMeasurer: CardTextMeasuring {
         #expect((o["colors"] as? [String: String])?["route"] != nil)
     }
 }
+
+@Suite(.serialized) struct MyMapSmokeTripTests {
+    /// The smoke test's drive: 25 fixes 110 m apart due north every 3 s, then the free map (last 30 days).
+    @Test(.timeLimit(.minutes(1))) func shortStraightTripMap() async throws {
+        let folder = tempFolder()
+        let (map, card) = try await onPlainThread { () throws -> (Data, Data) in
+            let core = try openCore(folder)
+            let start = try object(core.start())["startedAtMs"] as! NSNumber
+            let t0 = start.int64Value + 1000
+            let fixes: [[String: Any]] = (0..<25).map { i in
+                ["lat": 39.0 + Double(i) * 0.001, "lon": -120.0, "alt": 1500.0, "hAcc": 5.0, "t": t0 + Int64(i) * 3000]
+            }
+            _ = try core.addFixes(JSONSerialization.data(withJSONObject: fixes))
+            _ = try core.end(atMs: t0 + 24 * 3000 + 1000)
+            return (try core.myMap(unit: "mi", filter: Data("{}".utf8), pro: false, width: 411, timeZone: "UTC"),
+                    try core.myMapCard(unit: "mi", filter: Data("{}".utf8), pro: false, timeZone: "UTC"))
+        }
+        #expect(map.count < 2_000_000)
+        #expect(card.count < 2_000_000)
+        let o = try object(map)
+        #expect(o["state"] as? String == "map")
+    }
+}

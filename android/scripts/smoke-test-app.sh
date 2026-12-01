@@ -57,6 +57,9 @@ adb shell am start -W --es rp.tab alltrips -n "$pkg/$activity"
 shot 3-all-trips 4
 adb shell am start -W --es rp.tab you -n "$pkg/$activity"
 shot 4-you 3
+# My map before any recent trip: the sample is older than 30 days, so the free map has nothing to draw.
+adb shell am start -W --es rp.tab map -n "$pkg/$activity"
+shot 4a-my-map-outside-window 4
 # Import preview of the sample, which is already here (nothing to add), then the export share sheet.
 adb shell am start -W --es rp.tab you --ez rp.previewSample true -n "$pkg/$activity"
 shot 4b-import-preview 4

@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -133,8 +132,11 @@ object YourData {
 @Composable
 fun ImportPreviewSheet(preview: ImportPreview, busy: Boolean, onImport: () -> Unit, onCancel: () -> Unit) {
     val p = LocalPalette.current
+    // A dialog window, so the sheet covers the tab bar as an iOS sheet does.
+    androidx.compose.ui.window.Dialog(onDismissRequest = { if (!busy) onCancel() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(interactionSource = null, indication = null) { if (!busy) onCancel() },
+        Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { if (!busy) onCancel() },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(
@@ -156,5 +158,6 @@ fun ImportPreviewSheet(preview: ImportPreview, busy: Boolean, onImport: () -> Un
             PrimaryButton(stringResource(R.string.import_button), enabled = preview.importCount > 0 && !busy) { onImport() }
             SecondaryButton(stringResource(R.string.cancel), enabled = !busy) { onCancel() }
         }
+    }
     }
 }

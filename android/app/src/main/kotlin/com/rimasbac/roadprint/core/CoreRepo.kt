@@ -210,7 +210,12 @@ object CoreRepo {
     /** The core's `MyMapDisplay` for the Map tab, raw. `filter` is a HeatMapFilter as JSON. */
     suspend fun myMap(filter: String, pro: Boolean, widthDp: Double): JSONObject {
         val unit = unit()
-        return call { JSONObject(String(Core.myMap(unit, filter.toByteArray(), pro, widthDp, java.util.TimeZone.getDefault().id))) }
+        return call {
+            Log.i(TAG, "myMap start")
+            val bytes = Core.myMap(unit, filter.toByteArray(), pro, widthDp, java.util.TimeZone.getDefault().id)
+            Log.i(TAG, "myMap done: ${bytes.size} bytes")
+            JSONObject(String(bytes))
+        }
     }
 
     /** The core's `MyMapCardDisplay` for Share my map, raw. */
