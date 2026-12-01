@@ -317,12 +317,13 @@ private fun CardFrame(content: @Composable () -> Unit) {
 private fun StyleStrip(selected: Int, locked: (String) -> Boolean, onSelect: (Int) -> Unit) {
     val context = LocalContext.current
     val p = LocalPalette.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+    // Four equal columns (iOS: each thumb .frame(maxWidth: .infinity)), so the strip fits narrow phones.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally)) {
         styles.forEachIndexed { i, style ->
             val on = i == selected
             val name = stringResource(style.name)
             val label = if (locked(style.id)) stringResource(R.string.style_pro, name) else name
-            Column(Modifier.clickable { onSelect(i) }.semantics { contentDescription = label }, horizontalAlignment = Alignment.CenterHorizontally,
+            Column(Modifier.weight(1f).clickable { onSelect(i) }.semantics { contentDescription = label }, horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(60.dp + 7.dp, 106.67.dp + 7.dp)
                     .then(if (on) Modifier.border(2.5.dp, Tokens.Night.route, RoundedCornerShape(11.5.dp)) else Modifier),
@@ -333,7 +334,7 @@ private fun StyleStrip(selected: Int, locked: (String) -> Boolean, onSelect: (In
                         if (locked(style.id)) ProBadge(Modifier.align(Alignment.TopEnd).padding(Tokens.Space.xs.dp))
                     }
                 }
-                Text(name, style = TextStyle(fontFamily = Fonts.inter, fontSize = 10.5.sp,
+                Text(name, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Fonts.inter, fontSize = 10.5.sp,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = if (on) p.accentText else p.textSecondary))
             }
         }
