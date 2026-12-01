@@ -61,7 +61,8 @@ import Testing
 }
 
 @Test func planDrawsEachStillFrameOnce() {
-    let plan = CardVideoPlan.make(recorded: [[PlanePoint(x: 0, y: 0), PlanePoint(x: 100, y: 0)]], summit: PlanePoint(x: 50, y: 0))
+    let plan = CardVideoPlan.make(recorded: [[PlanePoint(x: 0, y: 0), PlanePoint(x: 50, y: 0), PlanePoint(x: 100, y: 0)]],
+                                  summit: PlanePoint(x: 50, y: 1))
     #expect(plan.fps == 30 && plan.frames.count == 150)
     // The empty map (frames 0–6) and the finished card (from 3.25 s, frame 98) are drawn once each.
     #expect(!plan.frames[0].repeatsPrevious)
