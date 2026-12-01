@@ -63,7 +63,8 @@ private func onPlainThread<T: Sendable>(_ body: @escaping @Sendable () throws ->
     /// name → payload, produced on one plain thread as the app makes its calls.
     static func produce() throws -> [(String, Data)] {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("contract-" + UUID().uuidString).path
-        let core = AndroidCore(clock: { fixedNow })
+        // Fixed IDs too: the privacy trim (and so every route shape) depends on the trip's ID.
+        let core = AndroidCore(clock: { fixedNow }, makeID: { UUID(uuidString: "6C0E4F9A-1B7D-4C8E-9A52-0D3F5E7A1B22")! })
         let res = "RoadPrintCore/Sources/RoadPrintCore/Resources/"
         var out: [(String, Data)] = []
         out.append(("open", try core.open(directory: folder, places: file(res + "places.rpgeo"), roads: file(res + "roads.rpgeo"),

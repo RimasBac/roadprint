@@ -37,9 +37,12 @@ public final class AndroidCore: @unchecked Sendable {
     /// The import waiting for the driver's confirmation (iOS import preview sheet).
     private var pendingImport: ImportPlan?
     private let clock: @Sendable () -> Date
+    /// IDs for imported GPX tracks. Tests fix them: the privacy trim, and so every route shape, depends on the ID.
+    private let makeID: @Sendable () -> UUID
 
-    public init(clock: @escaping @Sendable () -> Date = { Date() }) {
+    public init(clock: @escaping @Sendable () -> Date = { Date() }, makeID: @escaping @Sendable () -> UUID = { UUID() }) {
         self.clock = clock
+        self.makeID = makeID
     }
 
     // MARK: - lifecycle
@@ -256,7 +259,7 @@ public final class AndroidCore: @unchecked Sendable {
         let s = try current()
         let existing = try blocking { try await s.store.allTrips() }
         let profile = UserProfile(displayName: "", distanceUnit: .kilometers, createdAt: clock())
-        let plan = try TripImporter.plan(data: data, fileName: fileName, existing: existing, localProfile: profile, now: clock())
+        let plan = try TripImporter.plan(data: data, fileName: fileName, existing: existing, localProfile: profile, now: clock(), makeID: makeID)
         var ids: [String] = []
         for trip in plan.toInsert + plan.toReplace {
             let ready = trip.needsProcessing ? s.processor.process(trip) : trip
@@ -297,7 +300,7 @@ public final class AndroidCore: @unchecked Sendable {
         let s = try current()
         let existing = try blocking { try await s.store.allTrips() }
         let profile = UserProfile(displayName: "", distanceUnit: .kilometers, createdAt: clock())
-        let plan = try TripImporter.plan(data: data, fileName: fileName, existing: existing, localProfile: profile, now: clock())
+        let plan = try TripImporter.plan(data: data, fileName: fileName, existing: existing, localProfile: profile, now: clock(), makeID: makeID)
         lock.withLock { pendingImport = plan }
         func skipped(_ r: ImportSkipReason) -> Int { plan.skipped.filter { $0.reason == r }.count }
         return try object(["found": plan.found, "alreadyHere": plan.alreadyHere, "importCount": plan.toInsert.count + plan.toReplace.count,
