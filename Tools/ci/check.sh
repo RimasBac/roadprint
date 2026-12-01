@@ -13,6 +13,7 @@ if [[ "$mode" != --core ]]; then
   node Tools/design/check-app-literals.mjs
   node Tools/design/check-fonts.mjs
   node Tools/ci/check-privacy-keys.mjs
+  node Tools/ci/check-twins.mjs
   python3 -m unittest discover -s Tools/automation -p 'test_*.py'
   python3 Tools/cloudkit/check_schema.py
 fi

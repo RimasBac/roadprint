@@ -10,8 +10,14 @@ on:
       - 'android/scripts/**'
       - 'android/*.gradle.kts'
       - 'android/gradle.properties'
-      - 'Tools/design/gen-tokens.mjs'
+      - 'Tools/design/**'
       - '.github/workflows/android-app.yml'
+      # The Gradle build also reads these (core resources, tokens, road signs, fonts, card art, icon, strings).
+      - 'RoadPrintCore/**'
+      - 'Design/**'
+      - 'App/Resources/**'
+      - 'App/Assets.xcassets/**'
+      - 'App/Localizable.xcstrings'
 permissions:
   contents: read
 concurrency:

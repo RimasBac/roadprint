@@ -1,0 +1,47 @@
+name: Feature (both apps)
+description: A feature for RoadPrint on iPhone and Android, split into core, iOS and Android parts.
+title: "Feature: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every feature ships on both apps (docs/adr/0009-shared-feature-architecture.md). The core part lands first;
+        the iOS and Android parts only draw what the core decided.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What the driver gets
+      description: One paragraph, plus the plan section or board decision it comes from.
+    validations:
+      required: true
+  - type: textarea
+    id: core
+    attributes:
+      label: Core (RoadPrintCore and the Android facade)
+      description: Display types, rules, tests (Swift Testing on Linux), facade calls and their Linux tests.
+      placeholder: "- New display type …\n- Facade call …\n- Tests …"
+    validations:
+      required: true
+  - type: textarea
+    id: ios
+    attributes:
+      label: iOS
+      description: Screens, strings in the String Catalog, macOS CI evidence.
+    validations:
+      required: true
+  - type: textarea
+    id: android
+    attributes:
+      label: Android
+      description: Screens, strings with Android wording, smoke-test screenshots. Mark "iOS only" with a reason if it truly is.
+    validations:
+      required: true
+  - type: checkboxes
+    id: parity
+    attributes:
+      label: Parity checklist
+      options:
+        - label: Strings exist in both apps (Android says "phone", not "iPhone")
+        - label: Design values come from tokens, not literals
+        - label: SCREENS.md and PARITY_SPEC.md updated
+        - label: Twins (Tools/ci/twins.json) changed together

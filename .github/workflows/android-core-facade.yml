@@ -4,7 +4,7 @@ name: android-core-facade
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['RoadPrintCore/**', 'android/core-android/**', '.github/workflows/android-core-facade.yml']
+    paths: ['RoadPrintCore/**', 'android/core-android/**', 'android/contract/**', '.github/workflows/android-core-facade.yml']
 permissions:
   contents: read
 concurrency:
@@ -18,3 +18,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: swift test --package-path android/core-android
+        env:
+          # The contract fixtures as this run produced them (docs/adr/0009 §3.1): review, then copy to android/contract/fixtures.
+          CONTRACT_OUTPUT_DIR: /tmp/contract
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: contract-fixtures
+          path: /tmp/contract/
+          if-no-files-found: ignore
+          retention-days: 14

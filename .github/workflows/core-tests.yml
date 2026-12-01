@@ -25,6 +25,10 @@ jobs:
         with:
           node-version: '22'
       - name: Static checks and coordinator tests
+        env:
+          # The twin guard (Tools/ci/check-twins.mjs) reads "twin-ok:" from the PR body.
+          PR_BODY: ${{ github.event.pull_request.body }}
+          TWIN_BASE: origin/${{ github.event.pull_request.base.ref || 'main' }}
         run: bash Tools/ci/check.sh --static
       - name: Select core checks
         id: scope
