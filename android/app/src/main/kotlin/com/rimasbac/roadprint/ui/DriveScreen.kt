@@ -206,8 +206,13 @@ private fun RecordingBlock(state: Recording, onEnd: () -> Unit) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
+    // While the trip is finishing, iOS keeps the timer where it was, so the layout doesn't jump.
+    val held = remember { LongArray(2) { -1L } }   // [start of the trip shown, when Ending began]; plain memory, not state
+    if (state is Recording.Active) { held[0] = state.startedAtMs; held[1] = -1L }
+    if (state == Recording.Ending && held[1] < 0) held[1] = now
     Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp)) {
         TokenText(stringResource(R.string.recording_hint), Tokens.Type.body)
+        if (state == Recording.Ending && held[0] >= 0) TokenText(Format.timer(held[1] - held[0]), Tokens.Type.statNumber)
         if (state is Recording.Active) {
             TokenText(Format.timer(now - state.startedAtMs), Tokens.Type.statNumber)
             val since = state.lastFixMs ?: state.startedAtMs
