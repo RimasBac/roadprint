@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -116,21 +117,21 @@ fun RecoverySheet(recovery: Recovery, onOpenTrip: (String) -> Unit) {
         usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Column(
-            Modifier.fillMaxWidth().background(p.background, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).padding(24.dp),
+            Modifier.fillMaxWidth().fillMaxHeight(0.5f).background(p.background, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp),
         ) {
             when (recovery) {
                 is Recovery.ForgotToEnd -> {
                     TokenText(stringResource(R.string.recovery_forgot_title), Tokens.Type.screenTitle)
                     TokenText(stringResource(R.string.recovery_forgot_message, Format.duration(recovery.stopSeconds)), Tokens.Type.body, p.textSecondary)
-                    Spacer(Modifier.height(Tokens.Space.l.dp))
+                    Spacer(Modifier.weight(1f))
                     PrimaryButton(stringResource(R.string.recovery_end_at_stop), enabled = !busy) { end { CoreRepo.endAtStop() } }
                     SecondaryButton(stringResource(R.string.recovery_keep_recording), enabled = !busy) { CoreRepo.keepRecording() }
                 }
                 Recovery.Interrupted -> {
                     TokenText(stringResource(R.string.recovery_interrupted_title), Tokens.Type.screenTitle)
                     TokenText(stringResource(R.string.recovery_interrupted_message), Tokens.Type.body, p.textSecondary)
-                    Spacer(Modifier.height(Tokens.Space.l.dp))
+                    Spacer(Modifier.weight(1f))
                     PrimaryButton(stringResource(R.string.recovery_continue), enabled = !busy) { CoreRepo.keepRecording() }
                     SecondaryButton(stringResource(R.string.recovery_end_here), enabled = !busy) { end { CoreRepo.endAtLastPoint() } }
                 }

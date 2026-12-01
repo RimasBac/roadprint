@@ -96,4 +96,6 @@ dependencies {
     implementation("androidx.core:core-location-altitude:1.0.1")
     // Draws the road-sign SVG templates (Design/road-signs) exactly as iOS does; Apache 2.0, no transitive deps.
     implementation("com.caverock:androidsvg-aar:1.4")
+    // Privacy policy and Support open in an in-app browser tab, as iOS uses SFSafariViewController (AndroidX, Apache 2.0).
+    implementation("androidx.browser:browser:1.8.0")
 }

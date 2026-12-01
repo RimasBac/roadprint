@@ -214,7 +214,9 @@ private fun RecordingBlock(state: Recording, onEnd: () -> Unit) {
         TokenText(stringResource(R.string.recording_hint), Tokens.Type.body)
         if (state == Recording.Ending && held[0] >= 0) TokenText(Format.timer(held[1] - held[0]), Tokens.Type.statNumber)
         if (state is Recording.Active) {
-            TokenText(Format.timer(now - state.startedAtMs), Tokens.Type.statNumber)
+            val elapsedLabel = stringResource(R.string.elapsed_time)
+            TokenText(Format.timer(now - state.startedAtMs), Tokens.Type.statNumber,
+                modifier = Modifier.semantics { contentDescription = elapsedLabel })
             val since = state.lastFixMs ?: state.startedAtMs
             when {
                 !hasAnyLocation(context) -> TokenText(stringResource(R.string.location_off_recording), Tokens.Type.statLabel, p.textSecondary)

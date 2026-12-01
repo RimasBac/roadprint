@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleDebug(intent)
+        Format.dateAtTime = getString(R.string.date_at_time)
         setContent {
             RoadPrintTheme {
                 val p = LocalPalette.current
@@ -122,7 +123,7 @@ class MainActivity : ComponentActivity() {
         fun openTrip(id: String) { tab = Tab.Drive; stacks.getValue(Tab.Drive).apply { clear(); add(Route.Trip(id)) } }
 
         BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
-        val hideTabs = recording is Recording.Active || recording == Recording.Starting || recording == Recording.Ending
+        val hideTabs = recording is Recording.Active || recording == Recording.Ending
 
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {

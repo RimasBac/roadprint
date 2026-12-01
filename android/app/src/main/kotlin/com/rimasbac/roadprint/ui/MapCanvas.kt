@@ -142,3 +142,17 @@ private fun DrawScope.drawSummit(c: Offset, fill: androidx.compose.ui.graphics.C
     drawPath(tri, outline, style = Stroke(Tokens.Stroke.summitOutline.dp.toPx() * 2, join = StrokeJoin.Round))
     drawPath(tri, fill)
 }
+
+/** "Route map. Salt Lake City area to Sacramento area, through Utah, Nevada and California. Highest point 7,228 ft." */
+fun mapDescription(context: android.content.Context, scene: JSONObject?, summitText: String?): String {
+    val summary = scene?.optJSONObject("accessibilitySummary") ?: return context.getString(com.rimasbac.roadprint.R.string.route_map)
+    val names = summary.optJSONArray("orderedRegionNames")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
+    val list = android.icu.text.ListFormatter.getInstance().format(names)
+    val parts = mutableListOf(context.getString(com.rimasbac.roadprint.R.string.map_a11y_route))
+    val start = summary.optString("startName").ifEmpty { null }
+    val end = summary.optString("endName").ifEmpty { null }
+    if (start != null && end != null) parts += context.getString(com.rimasbac.roadprint.R.string.map_a11y_from_to, start, end, list)
+    else if (names.isNotEmpty()) parts += context.getString(com.rimasbac.roadprint.R.string.map_a11y_through, list)
+    if (scene.optJSONObject("summit") != null && summitText != null) parts += context.getString(com.rimasbac.roadprint.R.string.map_a11y_summit, summitText)
+    return parts.joinToString(" ")
+}

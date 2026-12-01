@@ -39,9 +39,10 @@ object Format {
     }
 
     /** H:MM:SS, the recording timer. */
+    /** As SwiftUI Text(timerInterval:): "0:12" and "12:34" under an hour, "1:02:03" from an hour. */
     fun timer(ms: Long): String {
         val s = maxOf(0L, ms / 1000)
-        return "%d:%02d:%02d".format(s / 3600, (s / 60) % 60, s % 60)
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, (s / 60) % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
     }
 
     /** Whole metres or feet with grouping, plus the unit: "7,228 ft". */
@@ -62,7 +63,12 @@ object Format {
     private fun zoned(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
 
     /** "Nov 4, 2026, 9:41 AM" (rows, pushed detail title). */
-    fun dateTime(ms: Long): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).format(zoned(ms))
+    fun dateTime(ms: Long): String = dateAtTime.format(
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(zoned(ms)),
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).format(zoned(ms)))
+
+    /** "%1$s at %2$s" from the app's strings (iOS .abbreviated date, .shortened time: "Nov 4, 2026 at 9:41 AM"). */
+    var dateAtTime = "%1\$s at %2\$s"
 
     /** "November 2026" (All trips month headers). */
     fun month(ms: Long): String = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()).format(zoned(ms))

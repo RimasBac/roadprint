@@ -94,6 +94,12 @@
     <string name="cancel">Cancel</string>
     <string name="area_label">%s area</string>
     <string name="route_map">Route map</string>
+    <string name="map_a11y_route">Route map.</string>
+    <string name="map_a11y_from_to">%1$s to %2$s, through %3$s.</string>
+    <string name="map_a11y_through">Through %1$s.</string>
+    <string name="map_a11y_summit">Highest point %1$s.</string>
+    <string name="elapsed_time">Elapsed time</string>
+    <string name="date_at_time">%1$s at %2$s</string>
 
     <string name="share_trip_card">Share trip card</string>
 

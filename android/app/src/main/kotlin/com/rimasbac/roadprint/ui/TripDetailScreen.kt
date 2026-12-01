@@ -128,7 +128,8 @@ fun TripDetailScreen(id: String, summary: Boolean, onClose: () -> Unit, onDelete
                         if (d.hasMap) d.scene?.let { scene ->
                             MapCanvas(scene, Modifier.padding(top = if (summary) 12.dp else 0.dp).fillMaxWidth().height(mapHeight.dp),
                                 summitName = d.summitName ?: stringResource(R.string.highest_point),
-                                summitAltitude = d.summitAltitude?.let { Format.altitude(context, it, d.altitudeUnit) })
+                                summitAltitude = d.summitAltitude?.let { Format.altitude(context, it, d.altitudeUnit) },
+                                description = mapDescription(context, scene, d.summitAltitude?.let { Format.altitude(context, it, d.altitudeUnit) }))
                         }
                         DetailContent(d, summary)
                     }

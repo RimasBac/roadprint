@@ -123,7 +123,8 @@ object YourData {
 
     /** Privacy policy and Support pages (iOS opens them in an in-app browser). */
     fun open(context: Context, url: String) {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        runCatching { androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(url)) }
+            .onFailure { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
     }
 
     const val PRIVACY_URL = "https://rimasbac.github.io/roadprint/privacy.html"
