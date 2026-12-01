@@ -80,7 +80,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Debug only (CI smoke test `--ei rp.mapParts n`): which My map sections to draw, as bits. */
-object MapDebug { var parts = 0xFF }
+object MapDebug { var parts by androidx.compose.runtime.mutableIntStateOf(0xFF) }
 
 private fun part(bit: Int) = MapDebug.parts and bit != 0
 

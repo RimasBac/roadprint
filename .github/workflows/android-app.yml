@@ -113,6 +113,8 @@ jobs:
           arch: x86_64
           target: google_apis
           emulator-boot-timeout: 600
+          # Software rendering in the guest: the host SwiftShader path took the emulator down on My map.
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
           script: bash android/scripts/smoke-test-app.sh roadprint-debug.apk screenshots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
