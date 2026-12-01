@@ -13,7 +13,7 @@
       "what": "distance, places line, road names" },
     { "ios": "App/Share/PrintCardView.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Cards/ShareCardDisplay.swift",
       "what": "PrintCardContent.title (ShareCardDisplay.printTitle)" },
-    { "ios": "App/Share/TerrainCardView.swift", "core": "android/core-android/Sources/AndroidCore/TerrainCardFacade.swift",
+    { "ios": "App/Share/TerrainCardView.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Cards/TerrainRibbonRuns.swift",
       "what": "TerrainCardArt.runs (ribbon runs)" },
     { "ios": "App/Localizable.xcstrings", "core": "android/app/src/main/res/values/strings.xml",
       "what": "English strings, until strings.xml is generated from the catalog" }

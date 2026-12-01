@@ -109,36 +109,10 @@ extension AndroidCore {
 
     // MARK: - layout
 
-    /// The ribbon's runs from the core's points (iOS TerrainCardArt.runs): a point is on the ribbon unless it is a
-    /// gap with no altitude. Two consecutive on-ribbon points are joined by a solid line (or the x-ray dash when the
-    /// second is hidden), unless the second starts a gap or points were skipped between them: then a straight dotted
-    /// link joins them.
+    /// The ribbon's runs, from the core (`TerrainRibbonRuns`, iOS TerrainCardArt.runs).
     static func terrainRuns(_ points: [TerrainRibbonPoint]) -> (visible: [[CardPoint]], hidden: [[CardPoint]], gaps: [[CardPoint]]) {
-        var visible: [[CardPoint]] = [], hidden: [[CardPoint]] = [], gaps: [[CardPoint]] = []
-        var current: [CardPoint] = [], currentHidden = false
-        func flush() {
-            if current.count > 1 { if currentHidden { hidden.append(current) } else { visible.append(current) } }
-            current = []
-        }
-        var previous: (index: Int, point: TerrainRibbonPoint)?
-        for (index, point) in points.enumerated() where !(point.gap && point.elevation == nil) {
-            defer { previous = (index, point) }
-            guard let prev = previous else { continue }
-            let (pi, a) = prev
-            if pi == index - 1, !point.gap {
-                if current.isEmpty || currentHidden != point.hidden {
-                    flush()
-                    current = [a.position]
-                    currentHidden = point.hidden
-                }
-                current.append(point.position)
-            } else {
-                flush()
-                gaps.append([a.position, point.position])
-            }
-        }
-        flush()
-        return (visible, hidden, gaps)
+        let runs = TerrainRibbonRuns(points)
+        return (runs.visible, runs.hidden, runs.gaps)
     }
 
     static func terrainLayout(_ render: TerrainRender, request: TerrainRequest, strings s: TerrainCardStrings,
