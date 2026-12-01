@@ -53,6 +53,9 @@ tap_text "Print"
 shot 2c2-share-print 6
 tap_text "Bright sky"
 shot 2c3-share-print-bright 5
+# Terrain without Pro: the sample, "Terrain is part of Pro" and the unlock button.
+tap_text "Terrain"
+shot 2c4-share-terrain-locked 4
 tap_text "Road Atlas"
 sleep 2
 tap_text "Share"
@@ -118,6 +121,29 @@ shot 7-trips-after-recording 4
 trips=$(count_trips)
 echo "trips listed after recording: $trips"
 [ "$trips" -ge 2 ] || { echo "::error::the recorded trip is not in the list ($trips)"; adb logcat -d > "$out/logcat.txt"; exit 1; }
+
+# Terrain with Pro (debug switch) on the sample trip, the oldest row: downloads the area's elevation tiles
+# (ADR 0006), renders, then shows the card, or the offline message when the runner has no connection.
+adb shell am start -W --ez rp.pro true --es rp.tab alltrips -n "$pkg/$activity" >/dev/null
+sleep 3
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+row=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -E 'text="[0-9.,]+ (km|mi)"' | tail -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | grep -o '[0-9]*' | tr '\n' ' ' || true)
+if [ -n "$row" ]; then
+  set -- $row
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  sleep 4
+  if tap_text "Share trip card"; then
+    sleep 4
+    tap_text "Terrain" || true
+    shot 7b-share-terrain-loading 3
+    shot 7c-share-terrain-pro 45
+    adb logcat -d | grep -E "RoadPrint.*Terrain" | tail -5 || true
+    tap_text "Done" || true
+    sleep 2
+  fi
+fi
+adb shell am start -W --ez rp.pro false --es rp.tab drive -n "$pkg/$activity" >/dev/null
+sleep 2
 
 # My map one section at a time first (an emulator GPU crash here was traced section by section).
 for part in 128 1 2 4 8 16 32 64; do

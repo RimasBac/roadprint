@@ -165,6 +165,34 @@ public func corePrintLayout(_ env: Env, _ thiz: jobject?, _ id: jstring?, _ stri
     }
 }
 
+/// A Java byte[] as [UInt8], copied once (the Terrain land cover is about 44 MB).
+func uint8s(_ env: Env, _ array: jbyteArray?) -> [UInt8] {
+    guard let array, let jni = env.pointee?.pointee else { return [] }
+    let count = Int(jni.GetArrayLength!(env, array))
+    return [UInt8](unsafeUninitializedCapacity: count) { buffer, initialized in
+        if let base = buffer.baseAddress {
+            base.withMemoryRebound(to: jbyte.self, capacity: count) { jni.GetByteArrayRegion!(env, array, 0, jsize(count), $0) }
+        }
+        initialized = count
+    }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_terrainPlan")
+public func coreTerrainPlan(_ env: Env, _ thiz: jobject?, _ id: jstring?, _ timeZone: jstring?) -> jbyteArray? {
+    bytes(env) { try core.terrainPlan(id: string(env, id), timeZone: string(env, timeZone)) }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_terrainRender")
+public func coreTerrainRender(_ env: Env, _ thiz: jobject?, _ id: jstring?, _ strings: jbyteArray?, _ tiles: jbyteArray?,
+                              _ landCover: jbyteArray?, _ landWidth: jint, _ landHeight: jint, _ timeZone: jstring?) -> jbyteArray? {
+    bytes(env) {
+        guard let measurer = JNIMeasurer(env) else { throw AndroidCore.AndroidCoreError.badInput("measurer") }
+        let land = TerrainLandCover(width: Int(landWidth), height: Int(landHeight), rgb: uint8s(env, landCover))
+        return try core.terrainRender(id: string(env, id), timeZone: string(env, timeZone), strings: data(env, strings),
+                                      tiles: data(env, tiles), landCover: land, measurer: measurer)
+    }
+}
+
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_exportNames")
 public func coreExportNames(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
     bytes(env) { try core.exportNames() }

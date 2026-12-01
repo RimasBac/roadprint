@@ -76,6 +76,8 @@ val copyRoadSigns = tasks.register<Sync>("copyRoadSigns") {
     from("../../App/Resources/ShareStyles") { include("*.jpg"); into("sharestyles") }
     // The Print card's sample backdrops (iOS App/Resources/ShareBackdrops).
     from("../../App/Resources/ShareBackdrops") { include("*.jpg"); into("sharebackdrops") }
+    // The Terrain card's land-cover raster (iOS App/Resources/Terrain, Natural Earth I; ADR 0006).
+    from("../../App/Resources/Terrain") { include("*.png"); into("terrain") }
     into(signAssets)
 }
 android.sourceSets.getByName("main").assets.srcDir(signAssets.get().asFile)

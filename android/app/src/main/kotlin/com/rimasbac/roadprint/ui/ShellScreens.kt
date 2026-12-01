@@ -271,7 +271,17 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
             confirmButton = {
                 TextButton(onClick = {
                     confirmDeleteAll = false
-                    scope.launch { busy = true; deleteAllFailed = runCatching { CoreRepo.deleteAll() }.isFailure; busy = false }
+                    scope.launch {
+                        busy = true
+                        deleteAllFailed = runCatching {
+                            CoreRepo.deleteAll()
+                            // The Terrain card's cached elevation tiles go too (ADR 0006).
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.rimasbac.roadprint.share.TerrainTiles.purge(context)
+                            }
+                        }.isFailure
+                        busy = false
+                    }
                 }) { Text(stringResource(R.string.delete_all_data), color = p.accentText) }
             },
             dismissButton = { TextButton(onClick = { confirmDeleteAll = false }) { Text(stringResource(R.string.cancel)) } },
@@ -295,13 +305,14 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** Credits (iOS CreditsView). Elevation and Photos credits arrive with the Terrain and Print cards. */
+/** Credits (iOS CreditsView). */
 @Composable
 fun CreditsScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         NavBar(stringResource(R.string.credits), onBack)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(Tokens.Space.xl.dp)) {
             for ((title, text) in listOf(R.string.credits_map_data to R.string.credits_map_data_text,
+                    R.string.credits_elevation to R.string.credits_elevation_text,
                     R.string.credits_photos to R.string.credits_photos_text, R.string.credits_fonts to R.string.credits_fonts_text)) {
                 Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
                     SectionTitle(stringResource(title))
