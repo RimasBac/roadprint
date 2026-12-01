@@ -34,6 +34,8 @@ public final class AndroidCore: @unchecked Sendable {
 
     private let lock = NSLock()
     private var state: State?
+    /// The import waiting for the driver's confirmation (iOS import preview sheet).
+    private var pendingImport: ImportPlan?
     private let clock: @Sendable () -> Date
 
     public init(clock: @escaping @Sendable () -> Date = { Date() }) {
@@ -216,6 +218,67 @@ public final class AndroidCore: @unchecked Sendable {
             ids.append(ready.id.uuidString.lowercased())
         }
         return try object(["ids": ids, "alreadyHere": plan.alreadyHere])
+    }
+
+    // MARK: - your data (iOS ImportExportService)
+
+    /// The export files, as iOS writes them: `{"json": name, "gpx": name}` plus the bytes from `exportJSON` /
+    /// `exportGPX`. Only ended trips. Throws `badInput("no trips")` when there is nothing to export.
+    public func exportNames() throws -> Data {
+        let now = clock()
+        return try object(["json": ExportFileNames.json(on: now), "gpx": ExportFileNames.gpx(on: now)])
+    }
+
+    public func exportJSON(appVersion: String) throws -> Data {
+        let trips = try exportableTrips()
+        return try TripArchive(exportedAt: clock(), appVersion: appVersion, trips: trips).encoded()
+    }
+
+    public func exportGPX() throws -> Data {
+        GPXWriter.document(trips: try exportableTrips())
+    }
+
+    private func exportableTrips() throws -> [Trip] {
+        let s = try current()
+        let trips = try blocking { try await s.store.allTrips() }.filter { $0.status != .recording }
+        guard !trips.isEmpty else { throw AndroidCoreError.badInput("no trips") }
+        return trips
+    }
+
+    /// Reads a GPX or RoadPrint JSON file and keeps the plan until `applyImport`. → `{"found", "alreadyHere",
+    /// "importCount", "noTimes", "tooShort", "recording"}`. Throws `ImportError` (its `message` is the alert text).
+    public func importPreview(_ data: Data, fileName: String) throws -> Data {
+        let s = try current()
+        let existing = try blocking { try await s.store.allTrips() }
+        let profile = UserProfile(displayName: "", distanceUnit: .kilometers, createdAt: clock())
+        let plan = try TripImporter.plan(data: data, fileName: fileName, existing: existing, localProfile: profile, now: clock())
+        lock.withLock { pendingImport = plan }
+        func skipped(_ r: ImportSkipReason) -> Int { plan.skipped.filter { $0.reason == r }.count }
+        return try object(["found": plan.found, "alreadyHere": plan.alreadyHere, "importCount": plan.toInsert.count + plan.toReplace.count,
+                           "noTimes": skipped(.noTimes), "tooShort": skipped(.tooShort), "recording": skipped(.recording)])
+    }
+
+    /// Saves the previewed trips (processing GPX tracks), as iOS applies an `ImportPlan`. → the number added.
+    public func applyImport() throws -> Int {
+        let s = try current()
+        guard let plan = lock.withLock({ pendingImport }) else { throw AndroidCoreError.badInput("nothing to import") }
+        for trip in plan.toInsert + plan.toReplace {
+            let ready = trip.needsProcessing ? s.processor.process(trip) : trip
+            try blocking { try await s.store.save(ready) }
+        }
+        try blocking { try await s.store.flush() }
+        lock.withLock { pendingImport = nil }
+        return plan.toInsert.count + plan.toReplace.count
+    }
+
+    public func cancelImport() { lock.withLock { pendingImport = nil } }
+
+    /// iOS "Delete all data": every trip, one by one. Settings stay.
+    public func deleteAll() throws {
+        let s = try current()
+        for trip in try blocking({ try await s.store.allTrips() }) where trip.status != .recording {
+            try blocking { try await s.store.delete(id: trip.id) }
+        }
     }
 
     // MARK: - helpers

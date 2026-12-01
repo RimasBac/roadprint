@@ -17,7 +17,7 @@ let package = Package(
     targets: [
         .target(name: "AndroidCore", dependencies: [.product(name: "RoadPrintCore", package: "RoadPrintCore")]),
         .systemLibrary(name: "CJNI", path: "Sources/CJNI"),
-        .target(name: "RoadPrintCoreJNI", dependencies: ["AndroidCore", "CJNI"]),
+        .target(name: "RoadPrintCoreJNI", dependencies: ["AndroidCore", "CJNI", .product(name: "RoadPrintCore", package: "RoadPrintCore")]),
         .testTarget(name: "AndroidCoreTests", dependencies: ["AndroidCore"]),
     ],
     swiftLanguageModes: [.v6]

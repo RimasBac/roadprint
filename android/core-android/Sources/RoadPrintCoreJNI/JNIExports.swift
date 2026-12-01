@@ -2,6 +2,7 @@
 import AndroidCore
 import CJNI
 import Foundation
+import RoadPrintCore
 
 // JNI exports for com.rimasbac.roadprint.core.Core (docs/designs/android-app-0.1.md).
 // Thin shims over AndroidCore: byte arrays and strings in, byte arrays out.
@@ -41,7 +42,9 @@ func string(_ env: Env, _ value: jstring?) -> String {
 
 func fail(_ env: Env, _ error: Error) {
     guard let jni = env.pointee?.pointee, let cls = jni.FindClass!(env, "java/lang/RuntimeException") else { return }
-    _ = jni.ThrowNew!(env, cls, String(describing: error))
+    // Import errors carry the user-facing alert text (core ImportError.message).
+    let message = (error as? ImportError)?.message ?? String(describing: error)
+    _ = jni.ThrowNew!(env, cls, message)
 }
 
 /// Runs `body`; on a Swift error throws it to Java and returns nil.
@@ -82,6 +85,41 @@ public func coreEndAtLastPoint(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_overview")
 public func coreOverview(_ env: Env, _ thiz: jobject?, _ unit: jstring?) -> jbyteArray? {
     bytes(env) { try core.overview(unit: string(env, unit)) }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_exportNames")
+public func coreExportNames(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
+    bytes(env) { try core.exportNames() }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_exportJSON")
+public func coreExportJSON(_ env: Env, _ thiz: jobject?, _ appVersion: jstring?) -> jbyteArray? {
+    bytes(env) { try core.exportJSON(appVersion: string(env, appVersion)) }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_exportGPX")
+public func coreExportGPX(_ env: Env, _ thiz: jobject?) -> jbyteArray? {
+    bytes(env) { try core.exportGPX() }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_importPreview")
+public func coreImportPreview(_ env: Env, _ thiz: jobject?, _ file: jbyteArray?, _ name: jstring?) -> jbyteArray? {
+    bytes(env) { try core.importPreview(data(env, file), fileName: string(env, name)) }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_applyImport")
+public func coreApplyImport(_ env: Env, _ thiz: jobject?) -> jint {
+    do { return jint(try core.applyImport()) } catch { fail(env, error); return 0 }
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_cancelImport")
+public func coreCancelImport(_ env: Env, _ thiz: jobject?) {
+    core.cancelImport()
+}
+
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_deleteAll")
+public func coreDeleteAll(_ env: Env, _ thiz: jobject?) {
+    do { try core.deleteAll() } catch { fail(env, error) }
 }
 
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_flush")

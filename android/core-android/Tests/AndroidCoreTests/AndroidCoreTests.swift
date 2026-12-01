@@ -153,3 +153,36 @@ private func ms(_ data: Data) throws -> Double {
     #expect(AndroidCore.defaultUnit(region: "LT") == "km")
     #expect(AndroidCore.defaultUnit(region: "") == "km")
 }
+
+@Suite(.serialized) struct YourDataTests {
+    @Test func exportImportDeleteAll() async throws {
+        let folder = tempFolder(), other = tempFolder()
+        let (json, gpxData, preview, added, again, afterDelete) = try await onPlainThread { () throws -> (Data, Data, Data, Int, Data, Data) in
+            let core = try openCore(folder)
+            _ = try core.importFile(gpx(), fileName: "i80.gpx")
+            let json = try core.exportJSON(appVersion: "0.1.0")
+            let gpxData = try core.exportGPX()
+            let fresh = try openCore(other)
+            let preview = try fresh.importPreview(json, fileName: "RoadPrint.json")
+            let added = try fresh.applyImport()
+            let again = try fresh.importPreview(json, fileName: "RoadPrint.json")
+            fresh.cancelImport()
+            try fresh.deleteAll()
+            return (json, gpxData, preview, added, again, try fresh.list(unit: "km"))
+        }
+        #expect(!json.isEmpty && !gpxData.isEmpty)
+        #expect(try object(preview)["found"] as? Int == 1)
+        #expect(try object(preview)["importCount"] as? Int == 1)
+        #expect(added == 1)
+        #expect(try object(again)["alreadyHere"] as? Int == 1)
+        #expect((try JSONSerialization.jsonObject(with: afterDelete) as? [Any])?.isEmpty == true)
+    }
+
+    @Test func exportWithNoTripsThrows() async throws {
+        let folder = tempFolder()
+        let error = try await onPlainThread { () -> String? in
+            do { _ = try openCore(folder).exportJSON(appVersion: "0.1.0"); return nil } catch { return String(describing: error) }
+        }
+        #expect(error == "bad input: no trips")
+    }
+}
