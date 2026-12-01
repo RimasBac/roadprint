@@ -32,7 +32,15 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -68,8 +76,14 @@ import com.rimasbac.roadprint.design.PrimaryButton
 import com.rimasbac.roadprint.design.TokenText
 import com.rimasbac.roadprint.design.Tokens
 import com.rimasbac.roadprint.design.style
+import com.rimasbac.roadprint.pro.Pro
+import com.rimasbac.roadprint.ui.ProUnavailable
+import com.rimasbac.roadprint.ui.Segmented
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -116,9 +130,35 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
     val pager = rememberPagerState { styles.size }
     var sharing by remember { mutableStateOf(false) }
     val print = remember { PrintState() }
+    val pro by Pro.isPro.collectAsState()
+    val style = styles[pager.currentPage].id
+    val mapCard = style != "print"
+    // Format for the map cards: Picture, or Video (Pro). Videos made so far, by style.
+    var video by remember { mutableStateOf(false) }
+    var paywall by remember { mutableStateOf(false) }
+    val videos = remember { mutableStateMapOf<String, File>() }
+    var videoProgress by remember { mutableFloatStateOf(0f) }
+    var videoFailed by remember { mutableStateOf(false) }
+    val currentCard = cards[style]
+    LaunchedEffect(mapCard) { if (!mapCard) video = false }
+    LaunchedEffect(style, video && pro && mapCard, currentCard != null) {
+        videoFailed = false
+        val card = currentCard
+        if (!video || !pro || !mapCard || card == null || videos[style] != null) return@LaunchedEffect
+        videoProgress = 0f
+        try {
+            videos[style] = makeVideo(context, style, card.first, card.second) { videoProgress = it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            android.util.Log.w("RoadPrint", "card video failed", e)
+            videoFailed = true
+        }
+    }
+    if (paywall) ProUnavailable { paywall = false }
     LaunchedEffect(tripId) {
-        for (style in styles) {
-            runCatching { CoreRepo.shareCard(tripId, style.id, areaFormat) }.onSuccess { cards[style.id] = it to CardTexts.make(context, it) }
+        for (s in styles) {
+            runCatching { CoreRepo.shareCard(tripId, s.id, areaFormat) }.onSuccess { cards[s.id] = it to CardTexts.make(context, it) }
         }
     }
     val printCard = cards["print"]?.first
@@ -150,11 +190,10 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (styles[page].id == "print") PrintPreview(print.preview, styles[page])
-                    else CardPreview(styles[page], cards[styles[page].id])
+                    else CardPreview(styles[page], cards[styles[page].id], animate = video && page == pager.currentPage)
                 }
             }
             StyleStrip(pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
-            val style = styles[pager.currentPage].id
             if (style == "print") {
                 BackdropRow(print.backdrop, hasPhoto = print.photo != null) { b ->
                     if (b == PrintBackdrop.Photo) photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -173,13 +212,37 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
                     }
                 }
             } else {
-                val current = cards[style]
-                PrimaryButton(stringResource(R.string.share), enabled = current != null && !sharing) {
-                    val card = current ?: return@PrimaryButton
-                    sharing = true
-                    scope.launch {
-                        runCatching { sharePicture(context, style, card.first, card.second) }
-                        sharing = false
+                // Video is Pro: a free driver gets the paywall and stays on Picture.
+                val formatLabel = stringResource(R.string.format)
+                Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 34.dp).semantics { contentDescription = formatLabel },
+                    contentAlignment = Alignment.Center) {
+                    Segmented(listOf(stringResource(R.string.format_picture), stringResource(if (pro) R.string.format_video else R.string.format_video_pro)),
+                        if (video) 1 else 0) { i ->
+                        if (i == 1 && !pro) { video = false; paywall = true } else video = i == 1
+                    }
+                }
+                val made = videos[style]
+                when {
+                    !video -> PrimaryButton(stringResource(R.string.share), enabled = currentCard != null && !sharing) {
+                        val card = currentCard ?: return@PrimaryButton
+                        sharing = true
+                        scope.launch {
+                            runCatching { sharePicture(context, style, card.first, card.second) }
+                            sharing = false
+                        }
+                    }
+                    made != null -> PrimaryButton(stringResource(R.string.share)) { shareVideo(context, made) }
+                    videoFailed -> Box(Modifier.fillMaxWidth().height(Tokens.Size.buttonHeight.dp), contentAlignment = Alignment.Center) {
+                        TokenText(stringResource(R.string.video_failed), Tokens.Type.statLabel, p.textSecondary)
+                    }
+                    else -> Column(Modifier.fillMaxWidth().height(Tokens.Size.buttonHeight.dp),
+                        verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp, Alignment.CenterVertically)) {
+                        // The progress bar in the accent colour (iOS ProgressView tinted accentText).
+                        Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(p.border)) {
+                            Box(Modifier.fillMaxWidth(videoProgress.coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(p.accentText))
+                        }
+                        TokenText(stringResource(R.string.making_video), Tokens.Type.statLabel, p.textSecondary,
+                            modifier = Modifier.align(Alignment.CenterHorizontally))
                     }
                 }
             }
@@ -187,10 +250,22 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
     }
 }
 
-/** The 360 × 640 card scaled to fit, radius 20, hairline border; the thumbnail while it is drawn. */
+/**
+ * The 360 × 640 card scaled to fit, radius 20, hairline border; the thumbnail while it is drawn. With `animate`
+ * the card plays its video in a loop, frame by frame from the core's plan.
+ */
 @Composable
-private fun CardPreview(style: CardStyle, card: Pair<JSONObject, CardTexts>?) {
+private fun CardPreview(style: CardStyle, card: Pair<JSONObject, CardTexts>?, animate: Boolean = false) {
     val context = LocalContext.current
+    val plan = remember(card?.first) { card?.first?.let(CardVideo::plan) }
+    val motion: () -> CardMotion = if (animate && plan != null) {
+        val transition = rememberInfiniteTransition(label = "cardVideo")
+        val seconds = transition.animateFloat(0f, plan.duration,
+            infiniteRepeatable(tween((plan.duration * 1000).toInt(), easing = LinearEasing)), label = "seconds")
+        // Redraws only when the picture changes: 30 times a second while it moves, never while it holds.
+        val index = remember(plan, seconds) { derivedStateOf { plan.frameIndex(seconds.value) } }
+        ({ plan.frames[index.value].motion })
+    } else ({ CardMotion.STILL })
     val p = LocalPalette.current
     val shape = RoundedCornerShape(20.dp)
     val description = stringResource(R.string.share_card_preview)
@@ -205,7 +280,7 @@ private fun CardPreview(style: CardStyle, card: Pair<JSONObject, CardTexts>?) {
                 drawIntoCanvas { c ->
                     c.nativeCanvas.save()
                     c.nativeCanvas.scale(size.width / ShareCardArt.WIDTH, size.width / ShareCardArt.WIDTH)
-                    ShareCardArt.draw(context, c.nativeCanvas, card.first, card.second)
+                    ShareCardArt.draw(context, c.nativeCanvas, card.first, card.second, motion())
                     c.nativeCanvas.restore()
                 }
             }
@@ -330,6 +405,30 @@ private suspend fun sharePicture(context: Context, style: String, card: JSONObje
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
         clipData = ClipData.newUri(context.contentResolver, context.getString(R.string.share_card_preview), uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+}
+
+/** One encoding at a time: a cancelled one finishes its frame and cleans up before the next starts. */
+private val videoLock = Mutex()
+
+/** Writes `RoadPrint-trip-<style>.mp4` under cacheDir/cards (iOS CardVideo.write). */
+private suspend fun makeVideo(context: Context, style: String, card: JSONObject, texts: CardTexts, onProgress: (Float) -> Unit): File =
+    videoLock.withLock {
+        withContext(Dispatchers.Default) {
+            val dir = File(context.cacheDir, "cards").apply { mkdirs() }
+            File(dir, "RoadPrint-trip-$style.mp4").also { CardVideo.write(context, it, card, texts, onProgress) }
+        }
+    }
+
+/** Opens the share sheet with the MP4 (iOS ShareLink, preview "RoadPrint trip video"). */
+private fun shareVideo(context: Context, file: File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "video/mp4"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newUri(context.contentResolver, context.getString(R.string.share_video_preview), uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))

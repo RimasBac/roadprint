@@ -149,6 +149,13 @@
     <string name="card_most_driven">Most driven: %1$s · %2$s</string>
     <string name="share_my_map">Share my map</string>
     <string name="share_map_preview">RoadPrint map</string>
+    <string name="format">Format</string>
+    <string name="format_picture">Picture</string>
+    <string name="format_video">Video</string>
+    <string name="format_video_pro">Video · Pro</string>
+    <string name="making_video">Making your video…</string>
+    <string name="video_failed">The video couldn\'t be made. Share the picture instead.</string>
+    <string name="share_video_preview">RoadPrint trip video</string>
 
     <!-- Recording notification -->
     <string name="notification_channel">Trip recording</string>

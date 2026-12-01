@@ -25,6 +25,14 @@ tap_text() {
   set -- $b
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
+wait_text() {
+  for _ in $(seq 1 "$2"); do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml | grep -q "text=\"$1\"" && return 0
+    sleep 1
+  done
+  return 1
+}
 count_trips() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -c -E 'text="[0-9.,]+ (km|mi)"' || true
@@ -51,9 +59,30 @@ tap_text "Share"
 shot 2d-share-picture 4
 adb shell input keyevent KEYCODE_BACK
 sleep 2
+# Video is Pro: free shows the paywall and stays on Picture; Pro (debug switch) makes the MP4 and shares it.
+tap_text "Video · Pro"
+shot 2e-video-paywall 2
+tap_text "OK"
+sleep 1
+adb shell am start -W --ez rp.pro true -n "$pkg/$activity"
+sleep 2
+tap_text "Video"
+shot 2f-video-progress 2
+if wait_text "Share" 180; then
+  shot 2g-video-ready 1
+  tap_text "Share"
+  shot 2h-share-video 4
+  adb shell input keyevent KEYCODE_BACK
+  sleep 2
+else
+  shot 2g-video-failed 1
+  adb logcat -d > "$out/logcat.txt"
+  grep -A20 "card video failed" "$out/logcat.txt" | head -40 || true
+  echo "::error::the card video was not made"; exit 1
+fi
 tap_text "Done"
 sleep 2
-adb shell am start -W --es rp.tab alltrips -n "$pkg/$activity"
+adb shell am start -W --ez rp.pro false --es rp.tab alltrips -n "$pkg/$activity"
 shot 3-all-trips 4
 adb shell am start -W --es rp.tab you -n "$pkg/$activity"
 shot 4-you 3
