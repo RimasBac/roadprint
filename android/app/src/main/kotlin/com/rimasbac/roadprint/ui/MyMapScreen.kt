@@ -248,7 +248,7 @@ private fun areaName(raw: String) = stringResource(when (raw) {
 
 /** An iOS-style segmented picker; a locked segment carries a padlock. */
 @Composable
-private fun Segmented(options: List<String>, selected: Int, locked: Int? = null, onSelect: (Int) -> Unit) {
+internal fun Segmented(options: List<String>, selected: Int, locked: Int? = null, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(9.dp)
     Row(Modifier.fillMaxWidth().height(32.dp).background(p.land, shape).padding(2.dp)) {

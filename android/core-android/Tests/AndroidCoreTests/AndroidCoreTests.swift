@@ -200,6 +200,11 @@ private func ms(_ data: Data) throws -> Double {
         #expect(o["scene"] is [String: Any])
         #expect((o["mapHeight"] as? Double ?? 0) > 300)
         #expect((o["startLabel"] as? String)?.hasSuffix(" area") == true)
+        // The video's 150 frames (CardVideoPlan), the empty map and the finished card drawn once each.
+        let video = try #require(o["video"] as? [String: Any])
+        let frames = try #require(video["frames"] as? [[String: Any]])
+        #expect(video["fps"] as? Int == 30 && frames.count == 150)
+        #expect(frames.last?["progress"] as? Double == 1 && frames.last?["repeatsPrevious"] as? Bool == true)
     }
 }
 

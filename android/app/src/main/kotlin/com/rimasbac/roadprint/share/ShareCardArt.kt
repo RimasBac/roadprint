@@ -84,13 +84,13 @@ object ShareCardArt {
 
     private fun Color.argb(alpha: Float = 1f) = copy(alpha = this.alpha * alpha).toArgb()
 
-    /** Draws the card at 360 × 640 on `canvas` (already scaled to the output). `progress` < 1 is a video frame. */
-    fun draw(context: Context, canvas: Canvas, card: JSONObject, texts: CardTexts, progress: Float = 1f) {
+    /** Draws the card at 360 × 640 on `canvas` (already scaled to the output). A `motion` other than STILL is a video frame. */
+    fun draw(context: Context, canvas: Canvas, card: JSONObject, texts: CardTexts, motion: CardMotion = CardMotion.STILL) {
         canvas.save()
         canvas.clipRect(0f, 0f, WIDTH, HEIGHT)
         when (card.getString("style")) {
-            "roadAtlas" -> roadAtlas(context, canvas, card, texts, progress)
-            else -> nightHighway(context, canvas, card, texts, progress)
+            "roadAtlas" -> roadAtlas(context, canvas, card, texts, motion)
+            else -> nightHighway(context, canvas, card, texts, motion)
         }
         canvas.restore()
     }
@@ -109,7 +109,8 @@ object ShareCardArt {
 
     // MARK: Night Highway
 
-    private fun nightHighway(context: Context, c: Canvas, card: JSONObject, t: CardTexts, progress: Float) {
+    private fun nightHighway(context: Context, c: Canvas, card: JSONObject, t: CardTexts, motion: CardMotion) {
+        val progress = motion.progress
         val shift = card.getDouble("shift").toFloat()
         val mapHeight = card.getDouble("mapHeight").toFloat()
         c.drawColor(Tokens.Night.background.toArgb())
@@ -134,7 +135,7 @@ object ShareCardArt {
                 c.drawCircle(tip[0], tip[1], 13.33f, fill(Tokens.Night.heat5.argb(0.45f)).apply { maskFilter = BlurMaskFilter(5.33f, BlurMaskFilter.Blur.NORMAL) })
                 c.drawCircle(tip[0], tip[1], 2.33f, fill(android.graphics.Color.WHITE))
             }
-            marks(context, c, scene, recorded, card, t, night, progress)
+            marks(context, c, scene, recorded, card, t, night, motion)
             // The fades over the map's top and bottom.
             val bg = Tokens.Night.background
             c.drawRect(0f, 0f, WIDTH, FADE_TOP, Paint().apply { shader = LinearGradient(0f, 0f, 0f, FADE_TOP, bg.argb(), bg.argb(0f), Shader.TileMode.CLAMP) })
@@ -193,7 +194,8 @@ object ShareCardArt {
 
     // MARK: Road Atlas
 
-    private fun roadAtlas(context: Context, c: Canvas, card: JSONObject, t: CardTexts, progress: Float) {
+    private fun roadAtlas(context: Context, c: Canvas, card: JSONObject, t: CardTexts, motion: CardMotion) {
+        val progress = motion.progress
         val shift = card.getDouble("shift").toFloat()
         val mapTop = card.getDouble("mapTop").toFloat()
         val mapHeight = card.getDouble("mapHeight").toFloat()
@@ -227,7 +229,7 @@ object ShareCardArt {
                 c.drawCircle(tip[0], tip[1], 9f, fill(Tokens.Day.route.argb(0.45f)).apply { maskFilter = BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL) })
                 c.drawCircle(tip[0], tip[1], 2.33f, fill(Tokens.Day.routeEdge.argb()))
             }
-            marks(context, c, scene, recorded, card, t, paper, progress)
+            marks(context, c, scene, recorded, card, t, paper, motion)
             val rule = fill(Tokens.Day.border.argb())
             c.drawRect(0f, 0f, WIDTH, 0.67f, rule)
             c.drawRect(0f, mapHeight - 0.67f, WIDTH, mapHeight, rule)
@@ -339,14 +341,15 @@ object ShareCardArt {
 
     /** Start and end rings, the highest point, the start and end names, the summit label and region codes. */
     private fun marks(context: Context, c: Canvas, scene: JSONObject, recorded: List<List<FloatArray>>, card: JSONObject,
-                      t: CardTexts, ink: Ink, progress: Float) {
+                      t: CardTexts, ink: Ink, motion: CardMotion) {
         val sceneWidth = scene.getDouble("width").toFloat()
         val start = scene.optJSONObject("startArea")
         val end = scene.optJSONObject("endArea")
         fun centre(a: JSONObject) = a.getJSONObject("center").let { floatArrayOf(it.getDouble("x").toFloat(), it.getDouble("y").toFloat()) }
         val oneArea = start != null && end != null && centre(start).contentEquals(centre(end)) || (start == null && end == null)
-        // A picture has everything drawn; the fades of the video arrive with batch B7.
-        val endAlpha = if (progress >= 1f) 1f else 0f
+        // In the video the highest point and the end fade in over a quarter of a second as the route reaches
+        // them (core CardVideoPlan); a picture has everything drawn.
+        val endAlpha = motion.end
         for ((area, alpha) in listOfNotNull(start?.let { it to 1f }, if (oneArea) null else end?.let { it to endAlpha })) {
             if (alpha <= 0f) continue
             val (cx, cy) = centre(area).let { it[0] to it[1] }
@@ -357,7 +360,7 @@ object ShareCardArt {
         }
 
         val summit = scene.optJSONObject("summit")
-        val summitAlpha = if (summit != null && progress >= 1f) 1f else 0f
+        val summitAlpha = if (summit != null) motion.summit else 0f
         if (summit != null && summitAlpha > 0f) {
             val p = summit.getJSONObject("position")
             val x = p.getDouble("x").toFloat(); val y = p.getDouble("y").toFloat()
@@ -445,7 +448,27 @@ object ShareCardArt {
             val p = at(summit)
             c.drawCircle(p[0], p[1], 2.5f, fill(dot.argb()))
         }
+        // While drawing: a dot at the front, level with the route's headlight (inside the clip, as iOS).
+        if (!finished) {
+            val front = (0 until series.length()).firstNotNullOfOrNull { value(points(series.getJSONArray(it)), progress) }
+            if (front != null) {
+                val p = at(front)
+                c.drawCircle(p[0], p[1], 2.5f, fill(line.argb()))
+            }
+        }
         c.restore()
+    }
+
+    /** The point of `series` at share `x` of the distance, if the series covers it (iOS ShareCardArt.value). */
+    private fun value(series: List<FloatArray>, x: Float): FloatArray? {
+        if (series.isEmpty() || x < series.first()[0] || x > series.last()[0]) return null
+        for ((a, b) in series.zipWithNext()) {
+            if (x >= a[0] && x <= b[0]) {
+                val t = if (b[0] > a[0]) (x - a[0]) / (b[0] - a[0]) else 0f
+                return floatArrayOf(x, a[1] + (b[1] - a[1]) * t)
+            }
+        }
+        return series.last()
     }
 
     /** The mark and "Made with ROADPRINT", centred at 1550 px. */

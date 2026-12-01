@@ -133,6 +133,8 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
     public var printTitle: [String]
     /// The Print card shows the highest point only when the route has altitudes.
     public var routeHasAltitude: Bool
+    /// Every frame of the card's video (Night Highway and Road Atlas with a map); nil for the others.
+    public var video: CardVideoPlan?
 
     /// "Utah → California".
     public static func title(_ places: TripPlaces) -> String {
@@ -201,6 +203,7 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
             shift: ShareCardGeometry.shift(style, hasElevation: elevation != nil),
             mapTop: layout.top, mapHeight: layout.height, scene: scene, elevation: elevation,
             printTitle: printTitle(summary.places, startLabel: startLabel, endLabel: endLabel),
-            routeHasAltitude: summary.route?.contains(where: { $0.points.contains { $0.altitude != nil } }) == true)
+            routeHasAltitude: summary.route?.contains(where: { $0.points.contains { $0.altitude != nil } }) == true,
+            video: style.isMapCard && scene != nil ? CardVideoPlan.make(scene: scene) : nil)
     }
 }
