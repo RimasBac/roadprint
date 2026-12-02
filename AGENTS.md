@@ -71,7 +71,7 @@ Never try these yourself. Create an issue assigned to the board with exact, numb
 
 v1 is iPhone only, but an Android version may follow (plan §3). These rules keep that from becoming a full rewrite. They cost nothing on iOS, and the CTO checks them in review.
 
-**Android Phase 0 has started** (board, 2026-11-30): the shared-core spike in [docs/designs/android-phase0-spike.md](docs/designs/android-phase0-spike.md). The board runs it directly; Paperclip agents don't take Android work until the board opens Android issues.
+**The Android app exists** (board, 2026-11-30 to 2026-12-02): it matches the iPhone app except Pro purchases, on branch `rp/android-parity` (PR #136), and its first build is in Google Play internal testing as `com.roadprint.app`. Start with [docs/android/HANDBOOK.md](docs/android/HANDBOOK.md). The board runs Android work directly; Paperclip agents take Android work only when the board opens Android issues, but every core change must keep the Android app and its contract fixtures green (§7, ADR 0009).
 
 1. **`RoadPrintCore` stays free of Apple frameworks** (§2). All pure logic goes there, so it can be compiled with Swift for Android or ported to Kotlin using its tests as the spec.
 2. **Storage and sync sit behind protocols** (for example `TripStore` and `SyncService`). SwiftData + CloudKit is one implementation. Feature code never imports SwiftData or CloudKit directly; only the storage layer does.
