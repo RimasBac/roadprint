@@ -3,8 +3,6 @@
   "twins": [
     { "ios": "App/Share/ShareCard.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Cards/ShareCardDisplay.swift",
       "what": "ShareCardMetrics, ShareCardElevation, ShareCardText (title, placeCount, chips, stats)" },
-    { "ios": "App/Share/CardVideo.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Cards/CardVideo.swift",
-      "what": "CardVideo.Timing, CardMotion" },
     { "ios": "App/Home/MyMapView.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Trip/MyMapDisplay.swift",
       "what": "WorldArea, HeatTrip, MapFilter, MyMapLogic, the subtitle and states" },
     { "ios": "App/Share/MyMapCard.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Trip/MyMapDisplay.swift",

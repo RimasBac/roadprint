@@ -1,9 +1,7 @@
 import Foundation
 
-// The share-card video's motion, for apps that draw it from the core (the Android app today). Same rules as
-// iOS App/Share/CardVideo.swift (`CardVideo.Timing`) and App/Share/ShareCard.swift (`CardMotion`,
-// `ShareCardArt.fraction`); iOS moves onto these after the App Store launch (AGENTS.md §7.9). The app only
-// encodes: it draws each frame with the values below.
+// The share-card video's motion, for both apps: iOS (App/Share/CardVideo.swift, `CardMotion` in
+// App/Share/ShareCard.swift) and Android draw each frame with the values below and only encode.
 
 /// When things happen in the 5-second video: the empty map waits a moment, the route draws itself (eased
 /// out, so it sets off at once and settles into the end), then the finished card holds.

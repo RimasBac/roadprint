@@ -477,9 +477,9 @@ struct ShareCardSheet: View {
     private static func loop(_ date: Date) -> Double {
         #if DEBUG
         // Show the route mid-draw in the still store capture while the real video exports.
-        if AppEnvironment.isAppStoreScreenshotCapture { return CardVideo.Timing.standard.time(atProgress: 0.88) }
+        if AppEnvironment.isAppStoreScreenshotCapture { return CardVideoTiming.standard.time(atProgress: 0.88) }
         #endif
-        return date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: CardVideo.Timing.standard.duration)
+        return date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: CardVideoTiming.standard.duration)
     }
 
     private func prepare(_ style: ShareCardStyle) async {
@@ -655,7 +655,7 @@ struct CardDebugView: View {
                 case .nightHighway, .roadAtlas:
                     ShareCard(style: style, content: Self.fixtureContent, scene: scene, elevation: Self.fixtureElevation,
                               motion: CardMotion(time: UserDefaults.standard.string(forKey: "RPCardProgress").flatMap(Double.init)
-                                  .map { CardVideo.Timing.standard.time(atProgress: $0) }))
+                                  .map { CardVideoTiming.standard.time(atProgress: $0) }))
                         .accessibilityIdentifier("shareCard")
                         .frame(maxWidth: .infinity)
                 }

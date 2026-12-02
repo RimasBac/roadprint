@@ -1,69 +1,21 @@
 import AVFoundation
 import CoreVideo
+import RoadPrintCore
 import SwiftUI
 
 /// A share card as a short video for Stories and TikTok (9:16, 1080 × 1920): the map waits a
 /// moment, the route draws itself while the distance counts up, then the finished card holds.
-/// Everything is drawn on the phone; nothing is uploaded.
+/// Everything is drawn on the phone; nothing is uploaded. The timing is the core's `CardVideoTiming`.
 enum CardVideo {
-    struct Timing: Equatable, Sendable {
-        var fps = 30
-        /// The empty map before the route starts: short, so the first second already moves.
-        var hold = 0.2
-        var draw = 2.8
-        /// The finished card at the end, long enough to read the number.
-        var end = 2.0
-
-        static let standard = Timing()
-
-        var duration: Double { hold + draw + end }
-        var frameCount: Int { Int((duration * Double(fps)).rounded()) }
-
-        /// How much of the route frame `frame` shows: 0 while holding, eased while drawing, then 1.
-        func progress(atFrame frame: Int) -> Double {
-            progress(at: Double(frame) / Double(fps))
-        }
-
-        func progress(at seconds: Double) -> Double {
-            if seconds <= hold { return 0 }
-            if seconds >= hold + draw { return 1 }
-            return CardVideo.eased((seconds - hold) / draw)
-        }
-
-        /// When the route's tip reaches `progress` (the inverse of the ease-out).
-        func time(atProgress progress: Double) -> Double {
-            if progress <= 0 { return hold }
-            if progress >= 1 { return hold + draw }
-            return hold + draw * (1 - cbrt(1 - progress))
-        }
-
-        /// The same number for every frame that looks the same: the empty map at the start, and the
-        /// finished card once the last fade is over. Nil while something moves.
-        func stillKey(at seconds: Double) -> Double? {
-            if seconds <= hold { return -1 }
-            if seconds >= hold + draw + CardVideo.fadeSeconds { return -2 }
-            return nil
-        }
-    }
-
-    /// The highest point and the end fade in over this long once the route reaches them.
-    static let fadeSeconds = 0.25
-
     enum Failure: Error {
         case cannotWrite
         case cannotDraw
     }
 
-    /// Ease-out: the route sets off at once and settles into the end (Designer, ROA-60).
-    static func eased(_ x: Double) -> Double {
-        let t = min(max(x, 0), 1)
-        return 1 - pow(1 - t, 3)
-    }
-
     /// Writes `card(seconds)` for every frame of `timing` to an H.264 MP4 at `url`.
     /// Frames that look the same (the holds) are drawn once.
     @MainActor
-    static func write<Card: View>(to url: URL, size: CGSize, scale: CGFloat, timing: Timing = .standard,
+    static func write<Card: View>(to url: URL, size: CGSize, scale: CGFloat, timing: CardVideoTiming = .standard,
                                   onProgress: (Double) -> Void = { _ in },
                                   card: (Double) -> Card) async throws {
         try? FileManager.default.removeItem(at: url)

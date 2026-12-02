@@ -156,18 +156,15 @@ struct ShareCardElevation: Equatable, Sendable {
 struct CardMotion: Equatable, Sendable {
     /// Seconds into the video; nil for the picture.
     var time: Double?
-    var timing = CardVideo.Timing.standard
+    var timing = CardVideoTiming.standard
 
     static let still = CardMotion(time: nil)
 
     /// How much of the route is drawn.
     var progress: Double { time.map(timing.progress(at:)) ?? 1 }
 
-    /// 0 → 1 over `CardVideo.fadeSeconds` once the route's tip passes `mark` (a share of the route).
-    func appear(at mark: Double) -> Double {
-        guard let time else { return 1 }
-        return min(max((time - timing.time(atProgress: mark)) / CardVideo.fadeSeconds, 0), 1)
-    }
+    /// 0 → 1 over the timing's fade once the route's tip passes `mark` (a share of the route).
+    func appear(at mark: Double) -> Double { timing.appear(at: mark, seconds: time) }
 }
 
 enum ShareCardText {
@@ -715,7 +712,7 @@ enum ShareCardArt {
     private static func marks(_ scene: MapScene, recorded: [MapScene.Route], labels: Labels, ink: Ink,
                               motion: CardMotion, in context: inout GraphicsContext) {
         let endAlpha = motion.appear(at: 1)
-        let summitAlpha = scene.summit.map { motion.appear(at: fraction(of: $0.position, along: recorded)) } ?? 0
+        let summitAlpha = scene.summit.map { motion.appear(at: CardVideoPlan.fraction(of: $0.position, along: recorded.map(\.points))) } ?? 0
 
         // Start and end: a fine dashed ring with a dot.
         let radius = ShareCardMetrics.ringRadius
@@ -888,24 +885,6 @@ enum ShareCardArt {
             return (paths, points.last.map { CGPoint(x: $0.x, y: $0.y) })
         }
         return (paths, nil)
-    }
-
-    /// How far along the recorded lines `point` is (its nearest vertex), as a share of their length.
-    static func fraction(of point: PlanePoint, along routes: [MapScene.Route]) -> Double {
-        let total = routes.map(length).reduce(0, +)
-        guard total > 0 else { return 0 }
-        var walked = 0.0, best = (distance: Double.infinity, at: 0.0)
-        for route in routes {
-            for (index, vertex) in route.points.enumerated() {
-                if index > 0 {
-                    let a = route.points[index - 1]
-                    walked += hypot(vertex.x - a.x, vertex.y - a.y)
-                }
-                let d = hypot(vertex.x - point.x, vertex.y - point.y)
-                if d < best.distance { best = (d, walked) }
-            }
-        }
-        return best.at / total
     }
 
     private static func length(_ route: MapScene.Route) -> Double {
