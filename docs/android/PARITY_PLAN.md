@@ -29,5 +29,5 @@ Known Android-specific wording: "this phone" replaces "this iPhone", and "Androi
 
 - B6 Pro: Play Billing and the paywall wait for the board's Play products after the iOS launch.
 - `docs/privacy.html` and the Play data-safety answers must describe the Terrain tile requests (ADR 0006 point 3) before an Android release.
-- Smaller audit items not yet done: Custom Tabs for Privacy/Support (needs androidx.browser), adaptive layouts at large text sizes, minimum-scale text, Reduce Motion, the map's spoken descriptions, the timer during Finishing.
+- Audit items done since: in-app browser for Privacy/Support, layouts at every text size (fit-or-stack rows, shrink-to-fit numbers, chart at XXL), Reduce Motion, the map's spoken description, the timer while finishing, the share-sheet polish (EXIF photos, Clear checkerboard, blur matching iOS, haptics, spinners, accessibility roles). Left: large-text screenshots of the summary screen, and the centred lone Done button on a route-less summary.
 - The CI emulator renders in the guest (`-gpu guest`): the host SwiftShader path crashed the emulator on the full My map screen. Each section rendered alone; worth a check on a real phone.
