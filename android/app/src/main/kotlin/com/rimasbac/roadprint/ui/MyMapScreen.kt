@@ -495,7 +495,7 @@ object HeatArt {
             style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
             strokeWidth = width * k
             this.color = color.toArgb()
-            if (blur > 0f) maskFilter = BlurMaskFilter(blur * k, BlurMaskFilter.Blur.NORMAL)
+            if (blur > 0f) maskFilter = com.rimasbac.roadprint.share.gaussian(blur * k)   // iOS blur radius ≈ Gaussian sigma
         }
         if (glow) {
             for ((blur, opacity, extra, half) in listOf(Quad(softHalo, 0.34f, softHalo, true), Quad(2.2f, 0.6f, 2.2f, false))) {

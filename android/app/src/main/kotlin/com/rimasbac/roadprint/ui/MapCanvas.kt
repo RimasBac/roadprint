@@ -78,7 +78,7 @@ fun MapCanvas(
                 val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE; strokeWidth = Tokens.Stroke.routeGlow.dp.toPx(); strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND; color = p.route.copy(alpha = Tokens.Opacity.routeGlow).toArgb()
-                    maskFilter = BlurMaskFilter(Tokens.Stroke.routeGlowBlur.dp.toPx(), BlurMaskFilter.Blur.NORMAL)
+                    maskFilter = com.rimasbac.roadprint.share.gaussian(Tokens.Stroke.routeGlowBlur.dp.toPx())   // iOS blur radius ≈ Gaussian sigma
                 }
                 routePaths("recorded").forEach { c.nativeCanvas.drawPath(it.asAndroidPath(), glow) }
             }
