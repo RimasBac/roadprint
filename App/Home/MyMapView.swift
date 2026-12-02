@@ -44,7 +44,7 @@ struct HeatTrip: Identifiable, Equatable, Sendable {
 
 extension HeatTrip {
     /// "I-80", "E67": the main road's name, which the road filter uses.
-    var road: String? { mainRoad.map(ShareCardText.roadName) }
+    var road: String? { mainRoad.map(TripDisplay.roadName) }
 
     /// Nil for a trip that is still recording or isn't processed yet.
     init?(_ trip: Trip) {

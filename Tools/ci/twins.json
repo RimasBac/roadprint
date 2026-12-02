@@ -2,7 +2,7 @@
   "about": "Logic that exists twice until iOS adopts the core types (docs/adr/0009-shared-feature-architecture.md). A change to one side of a pair must change the other side in the same PR, or the PR body must say why not with a line 'twin-ok: <reason>'. Remove a pair when iOS uses the core type and its copy is deleted; an empty list means the apps have converged.",
   "twins": [
     { "ios": "App/Share/ShareCard.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Cards/ShareCardDisplay.swift",
-      "what": "ShareCardMetrics, ShareCardElevation, ShareCardText (title, placeCount, chips, stats)" },
+      "what": "ShareCardText.content chips and stats (ShareCardDisplay.make chips, stats)" },
     { "ios": "App/Home/MyMapView.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Trip/MyMapDisplay.swift",
       "what": "WorldArea, HeatTrip, MapFilter, MyMapLogic, the subtitle and states" },
     { "ios": "App/Share/MyMapCard.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Trip/MyMapDisplay.swift",

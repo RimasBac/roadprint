@@ -102,7 +102,7 @@ struct RoadSign: View {
             }
             .frame(width: layout.template.width * scale, height: height)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: ShareCardText.roadName(road)))
+            .accessibilityLabel(Text(verbatim: TripDisplay.roadName(road)))
             .accessibilityIdentifier("roadSign")
         }
     }

@@ -1,9 +1,9 @@
 import Foundation
 
-// The Night Highway and Road Atlas share cards as display values, for apps that draw them from the core
-// (the Android app today). Same rules as iOS App/Share/ShareCard.swift (ShareCardMetrics, ShareCardText,
-// ShareCardElevation); iOS moves onto these after the App Store launch (AGENTS.md §7.9). Every value is
-// made from a `TripShareSummary`, never from the trip (AGENTS.md §7b.3).
+// The Night Highway and Road Atlas share cards as display values. Android draws them from `ShareCardDisplay`;
+// iOS App/Share/ShareCard.swift takes its sizes (`ShareCardGeometry`), the elevation shape, the title and the
+// place count from here, and still builds its chips and stats itself (AGENTS.md §7.9). Every value is made
+// from a `TripShareSummary`, never from the trip (AGENTS.md §7b.3).
 
 /// The card styles in the share sheet, in strip order.
 public enum ShareCardStyleID: String, Sendable, Codable, CaseIterable {
