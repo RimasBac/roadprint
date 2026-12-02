@@ -1,7 +1,7 @@
 # ADR 0009: One feature, two apps — how shared features are built
 
 - Date: 2026-12-01
-- Status: **Accepted for the Android, core and tooling parts.** The iOS part (§4) waits for a board decision.
+- Status: **Accepted.** The board allowed the no-visual-change iOS swaps of §4 before the launch (2026-12-02); AGENTS.md §7.9 records the exception.
 - Owner: CTO. Related: AGENTS.md §2, §7, §7b; ADR 0007 (Android app); docs/android/PARITY_PLAN.md.
 
 ## Context
@@ -35,7 +35,7 @@ A feature is built in this order. The core decides; each app only draws.
 | 3.5 | **Third copies moved into the core.** Route trimming, road-sign choice and fit, Terrain ribbon runs, and share-sheet Pro gating through `ProPolicy`. | No | Partly: Terrain ribbon runs moved into the core (`TerrainRibbonRuns`) |
 | 3.6 | **Card draw lists.** The Print approach applied to Night Highway, Road Atlas and the My map card. Each app runs one small executor. | Later | After the launch |
 
-### 4. iOS adoption (board decision)
+### 4. iOS adoption (board decision, 2026-12-02: no-visual-change swaps allowed now)
 
 The cheapest long-term fix for item 1 of the context is for iOS to use the core types and delete its copies. Until then, the twin guard keeps both copies changing together.
 
