@@ -1,8 +1,6 @@
 package com.rimasbac.roadprint.share
 
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -15,11 +13,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.FileProvider
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
 import com.rimasbac.roadprint.design.LocalPalette
@@ -161,6 +160,12 @@ fun MyMapShareSheet(filter: String, pro: Boolean, caption: String, onDone: () ->
         val p = LocalPalette.current
         val scope = rememberCoroutineScope()
         var card by remember { mutableStateOf<Pair<JSONObject, MyMapCardTexts>?>(null) }
+        var sharing by remember { mutableStateOf(false) }
+        // Old card files go when the sheet opens and closes; the one last shared stays until the next open.
+        DisposableEffect(Unit) {
+            CardFiles.clean(context, keepShared = false)
+            onDispose { CardFiles.clean(context, keepShared = true) }
+        }
         LaunchedEffect(filter, pro) {
             runCatching { CoreRepo.myMapCard(filter, pro) }.onSuccess { card = it to MyMapCardTexts.make(context, it, caption) }
         }
@@ -177,7 +182,7 @@ fun MyMapShareSheet(filter: String, pro: Boolean, caption: String, onDone: () ->
                     val description = stringResource(R.string.share_map_preview)
                     card?.let { (json, texts) ->
                         androidx.compose.foundation.Canvas(Modifier.aspectRatio(ShareCardArt.WIDTH / ShareCardArt.HEIGHT).clip(shape)
-                            .border(0.5.dp, p.border, shape).semantics { contentDescription = description }) {
+                            .border(hairline(), p.border, shape).semantics { contentDescription = description }) {
                             drawIntoCanvas { c ->
                                 c.nativeCanvas.save()
                                 c.nativeCanvas.scale(size.width / ShareCardArt.WIDTH, size.width / ShareCardArt.WIDTH)
@@ -187,9 +192,16 @@ fun MyMapShareSheet(filter: String, pro: Boolean, caption: String, onDone: () ->
                         }
                     }
                 }
-                PrimaryButton(stringResource(R.string.share), enabled = card != null) {
-                    val (json, texts) = card ?: return@PrimaryButton
-                    scope.launch { runCatching { shareMap(context, json, texts) } }
+                // A spinner until the card is ready (iOS ProgressView), then Share.
+                val ready = card
+                if (ready == null) {
+                    Box(Modifier.fillMaxWidth().height(Tokens.Size.buttonHeight.dp), contentAlignment = Alignment.Center) { Spinner(p.textSecondary) }
+                } else PrimaryButton(stringResource(R.string.share), enabled = !sharing) {
+                    sharing = true
+                    scope.launch {
+                        runCatching { shareMap(context, ready.first, ready.second) }
+                        sharing = false
+                    }
                 }
             }
         }
@@ -199,15 +211,7 @@ fun MyMapShareSheet(filter: String, pro: Boolean, caption: String, onDone: () ->
 private suspend fun shareMap(context: Context, card: JSONObject, texts: MyMapCardTexts) {
     val file = withContext(Dispatchers.Default) {
         val bitmap = ShareCardArt.render { MyMapCardArt.draw(context, it, card, texts) }
-        val dir = File(context.cacheDir, "cards").apply { mkdirs() }
-        File(dir, "RoadPrint-map.png").also { f -> f.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+        File(CardFiles.dir(context), "RoadPrint-map.png").also { f -> f.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
     }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newUri(context.contentResolver, context.getString(R.string.share_map_preview), uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    CardFiles.share(context, file, "image/png", context.getString(R.string.share_map_preview))
 }

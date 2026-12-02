@@ -3,7 +3,6 @@ package com.rimasbac.roadprint.share
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
@@ -13,6 +12,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.media.ExifInterface
 import android.net.Uri
 import android.text.format.DateFormat
 import androidx.core.content.res.ResourcesCompat
@@ -117,14 +117,44 @@ object PrintAssets {
 
     private fun asset(context: Context, path: String) = runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it) } }.getOrNull()
 
-    /** The picked photo, downsampled to about the card's export size. */
+    /**
+     * The picked photo, downsampled to about the card's export size and turned upright by its EXIF orientation
+     * (iOS UIImage does this), so the preview, the ink choice and the export all see it the right way up.
+     */
     fun photo(context: Context, uri: Uri): Bitmap? = runCatching {
+        val orientation = context.contentResolver.openInputStream(uri)?.use {
+            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        } ?: ExifInterface.ORIENTATION_NORMAL
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        // Sized as it will stand: a quarter turn swaps the stored width and height.
+        val turned = orientation in listOf(ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_TRANSVERSE, ExifInterface.ORIENTATION_ROTATE_270)
+        val w = if (turned) bounds.outHeight else bounds.outWidth
+        val h = if (turned) bounds.outWidth else bounds.outHeight
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= 1080 && bounds.outHeight / (sample * 2) >= 1920) sample *= 2
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+        while (w / (sample * 2) >= 1080 && h / (sample * 2) >= 1920) sample *= 2
+        val decoded = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return@runCatching null
+        upright(decoded, orientation)
     }.getOrNull()
+
+    /** `bitmap` turned and mirrored as its EXIF orientation says. */
+    private fun upright(bitmap: Bitmap, orientation: Int): Bitmap {
+        val m = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> { m.setRotate(180f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.setRotate(90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.setRotate(-90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.setRotate(-90f)
+            else -> return bitmap
+        }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, m, true).also { if (it !== bitmap) bitmap.recycle() }
+    }
 }
 
 /** The words of the Print card (iOS PrintCardContent.input), from the core's share-card values. */
@@ -251,20 +281,22 @@ object PrintCardArt {
         val artLayer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         Canvas(artLayer).apply { scale(scale, scale); art(context, this, layout, road) }
 
-        // 1. The soft shadow (light ink) or halo (dark ink): a wide pass and a tight pass drawn twice.
+        // 1. The soft shadow (light ink) or halo (dark ink): a wide pass and a tight pass drawn twice. iOS draws
+        // them as shadows of radius 2·blur, whose Gaussian sigma is half the radius: the token's blur, as in the
+        // design's SVG (Design/cards/print/README.md).
         val sh = layout.getJSONObject("shadow")
         val shadowRgb = android.graphics.Color.parseColor(sh.getString("color"))
-        fun shadowPass(radius: Double, dy: Double, opacity: Double) {
-            if (opacity <= 0 || radius <= 0) return
+        fun shadowPass(sigma: Double, dy: Double, opacity: Double) {
+            if (opacity <= 0 || sigma <= 0) return
             val offset = IntArray(2)
-            val alpha = artLayer.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter((radius * scale).toFloat(), BlurMaskFilter.Blur.NORMAL) }, offset)
+            val alpha = artLayer.extractAlpha(Paint().apply { maskFilter = gaussian((sigma * scale).toFloat()) }, offset)
             val paint = Paint().apply { color = android.graphics.Color.argb((opacity * 255).toInt(), android.graphics.Color.red(shadowRgb),
                 android.graphics.Color.green(shadowRgb), android.graphics.Color.blue(shadowRgb)) }
             c.drawBitmap(alpha, offset[0].toFloat(), offset[1] + (dy * scale).toFloat(), paint)
             alpha.recycle()
         }
-        shadowPass(sh.getDouble("blur") * 2, sh.getDouble("offsetY"), sh.getDouble("opacity"))
-        repeat(2) { shadowPass((sh.getDouble("tightBlur") + sh.getDouble("tightSpread") / 2) * 2, sh.getDouble("tightOffsetY"), sh.getDouble("tightOpacity")) }
+        shadowPass(sh.getDouble("blur"), sh.getDouble("offsetY"), sh.getDouble("opacity"))
+        repeat(2) { shadowPass(sh.getDouble("tightBlur") + sh.getDouble("tightSpread") / 2, sh.getDouble("tightOffsetY"), sh.getDouble("tightOpacity")) }
 
         c.save()
         c.scale(scale, scale)
@@ -272,8 +304,9 @@ object PrintCardArt {
         val glow = layout.getJSONArray("glow")
         if (glow.length() > 0) {
             val g = layout.getJSONObject("glowStyle")
+            // iOS blur(radius: blur): a Gaussian of sigma blur, in layout pixels (the canvas is scaled).
             val p = stroke(g.getDouble("width"), color(layout, "route", g.getDouble("opacity"))).apply {
-                maskFilter = BlurMaskFilter(g.getDouble("blur").toFloat(), BlurMaskFilter.Blur.NORMAL)
+                maskFilter = gaussian(g.getDouble("blur").toFloat())
             }
             for (i in 0 until glow.length()) c.drawPath(points(glow.getJSONArray(i)), p)
         }

@@ -1,11 +1,8 @@
 package com.rimasbac.roadprint.share
 
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
@@ -17,6 +14,12 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.compose.foundation.Canvas as ComposeCanvas
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -55,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -62,7 +65,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
 import com.rimasbac.roadprint.design.Fonts
@@ -189,11 +191,12 @@ object TerrainCardArt {
 
     private fun runs(a: JSONArray) = (0 until a.length()).map { path(a.getJSONArray(it)) }
 
+    /** A stroke from a token; `blur` is the Gaussian sigma in export pixels (iOS blur(radius:), tokens' std dev). */
     private fun stroke(s: JSONObject, cap: Paint.Cap = Paint.Cap.ROUND, blur: Double = 0.0) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = s.getDouble("width").toFloat(); strokeCap = cap; strokeJoin = Paint.Join.ROUND
         color = color(s.getString("color"), s.optDouble("opacity", 1.0))
         s.optJSONArray("dash")?.let { d -> pathEffect = DashPathEffect(FloatArray(d.length()) { maxOf(d.getDouble(it), 0.01).toFloat() }, 0f) }
-        if (blur > 0) maskFilter = BlurMaskFilter(blur.toFloat(), BlurMaskFilter.Blur.NORMAL)
+        if (blur > 0) maskFilter = gaussian(blur.toFloat())
     }
 
     private fun typePaint(type: JSONObject) = CardFonts.paint(type.getString("family"), type.getInt("weight"),
@@ -224,10 +227,11 @@ object TerrainCardArt {
             layout.optJSONObject("summit")?.let { summit(lc, it, t) }
             type(context, lc, layout.getJSONObject("text"), t, road)
         }
+        // iOS: a shadow of radius 2·(blur + spread), whose Gaussian sigma is half that radius.
         val ts = t.getJSONObject("textShadow")
         val offset = IntArray(2)
-        val radius = ((ts.getDouble("blur") + ts.getDouble("spread")) * 2).toFloat()
-        val alpha = layer.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL) }, offset)
+        val sigma = (ts.getDouble("blur") + ts.getDouble("spread")).toFloat()
+        val alpha = layer.extractAlpha(Paint().apply { maskFilter = gaussian(sigma) }, offset)
         c.drawBitmap(alpha, offset[0].toFloat(), offset[1].toFloat(), Paint().apply { color = color(ts.getString("color"), ts.getDouble("opacity")) })
         alpha.recycle()
         c.drawBitmap(layer, 0f, 0f, null)
@@ -335,33 +339,46 @@ object TerrainCardArt {
 
 // MARK: - share sheet parts
 
-/** The small amber PRO capsule (iOS ProBadge). */
+/** The small amber PRO capsule (iOS ProBadge). Hidden from accessibility: the labels say ", Pro" themselves. */
 @Composable
 fun ProBadge(modifier: Modifier = Modifier) {
-    Box(modifier.height(13.dp).background(Tokens.Night.route, CircleShape).padding(horizontal = 4.5.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.clearAndSetSemantics {}.height(13.dp).background(Tokens.Night.route, CircleShape).padding(horizontal = 4.5.dp),
+        contentAlignment = Alignment.Center) {
         Text("PRO", maxLines = 1, style = TextStyle(fontFamily = Fonts.inter, fontWeight = FontWeight.Bold, fontSize = 7.5.sp,
             letterSpacing = 0.6.sp, color = Tokens.Night.background))
     }
 }
 
 private var sample: androidx.compose.ui.graphics.ImageBitmap? = null
+private var blurredSample: androidx.compose.ui.graphics.ImageBitmap? = null
 
-private fun terrainSample(context: Context) = synchronized(TerrainCardArt) {
-    sample ?: runCatching { context.assets.open("sharestyles/terrain-sample.jpg").use { BitmapFactory.decodeStream(it).asImageBitmap() } }
+/** The Terrain sample picture: sharp (locked), or blurred 14 card points while loading (iOS blur(radius: 14)). */
+private fun terrainSample(context: Context, blurred: Boolean) = synchronized(TerrainCardArt) {
+    if (blurred) blurredSample ?: runCatching {
+        context.assets.open("sharestyles/terrain-sample.jpg").use { BitmapFactory.decodeStream(it) }
+            .let { softened(it, 14f * it.width / ShareCardArt.WIDTH).asImageBitmap() }
+    }.getOrNull()?.also { blurredSample = it }
+    else sample ?: runCatching { context.assets.open("sharestyles/terrain-sample.jpg").use { BitmapFactory.decodeStream(it).asImageBitmap() } }
         .getOrNull()?.also { sample = it }
 }
+
+/** iOS withAnimation(.easeOut(duration: 0.35)) when the card is ready. */
+private val easeOut = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 
 /** The Terrain page of the preview: the card, or the sample with a message (iOS TerrainPlaceholder). */
 @Composable
 fun TerrainPreview(state: TerrainCardState, pro: Boolean) {
     val description = stringResource(R.string.share_card_preview)
     Box(Modifier.fillMaxSize().semantics { contentDescription = description }) {
-        val phase = state.phase
-        when {
-            !pro -> TerrainPlaceholder(locked = true, offline = false, progress = null)
-            phase is TerrainPhase.Ready -> Image(phase.picture.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            phase is TerrainPhase.Offline || phase is TerrainPhase.Failed -> TerrainPlaceholder(locked = false, offline = true, progress = null)
-            else -> TerrainPlaceholder(locked = false, offline = false, progress = (phase as? TerrainPhase.Loading)?.progress)
+        if (!pro) TerrainPlaceholder(locked = true, offline = false, progress = null)
+        else AnimatedContent(state.phase, Modifier.fillMaxSize(), label = "terrain",
+            transitionSpec = { fadeIn(tween(350, easing = easeOut)) togetherWith fadeOut(tween(350, easing = easeOut)) },
+            contentKey = { it is TerrainPhase.Ready }) { phase ->
+            when (phase) {
+                is TerrainPhase.Ready -> Image(phase.picture.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                is TerrainPhase.Offline, is TerrainPhase.Failed -> TerrainPlaceholder(locked = false, offline = true, progress = null)
+                else -> TerrainPlaceholder(locked = false, offline = false, progress = (phase as? TerrainPhase.Loading)?.progress)
+            }
         }
     }
 }
@@ -370,9 +387,8 @@ fun TerrainPreview(state: TerrainCardState, pro: Boolean) {
 private fun TerrainPlaceholder(locked: Boolean, offline: Boolean, progress: Float?) {
     val context = LocalContext.current
     Box(Modifier.fillMaxSize().background(Tokens.Night.background), contentAlignment = Alignment.Center) {
-        terrainSample(context)?.let {
-            Image(it, null, Modifier.fillMaxSize().then(if (locked) Modifier else Modifier.blur(14.dp)).alpha(if (locked) 0.55f else 0.7f),
-                contentScale = ContentScale.Crop)
+        terrainSample(context, blurred = !locked)?.let {
+            Image(it, null, Modifier.fillMaxSize().alpha(if (locked) 0.55f else 0.7f), contentScale = ContentScale.Crop)
         }
         Box(Modifier.fillMaxSize().background(Tokens.Night.background.copy(alpha = if (locked) 0.25f else 0.35f)))
         Column(Modifier.padding(Tokens.Space.l.dp)
@@ -415,12 +431,13 @@ private fun WifiSlash(color: Color) {
     }
 }
 
-/** The line under the strip (iOS terrain option row). */
+/** The line under the strip (iOS terrain option row): leading, centred in the row's 34 height. */
 @Composable
 fun TerrainNote(pro: Boolean) {
-    TokenText(stringResource(if (pro) R.string.terrain_note else R.string.terrain_note_locked), Tokens.Type.statLabel,
-        com.rimasbac.roadprint.design.LocalPalette.current.textSecondary, Modifier.fillMaxWidth().defaultMinSize(minHeight = 34.dp),
-        align = TextAlign.Center)
+    Box(Modifier.fillMaxWidth().defaultMinSize(minHeight = 34.dp), contentAlignment = Alignment.CenterStart) {
+        TokenText(stringResource(if (pro) R.string.terrain_note else R.string.terrain_note_locked), Tokens.Type.statLabel,
+            com.rimasbac.roadprint.design.LocalPalette.current.textSecondary, Modifier.fillMaxWidth(), align = TextAlign.Start)
+    }
 }
 
 /** The Terrain action: unlock, a disabled Share while it loads, Share, or the message with Try again. */
@@ -444,7 +461,8 @@ fun TerrainActions(state: TerrainCardState, pro: Boolean) {
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
             TokenText(stringResource(if (phase is TerrainPhase.Offline) R.string.terrain_offline else R.string.terrain_failed),
                 Tokens.Type.statLabel, p.textSecondary, align = TextAlign.Center)
-            TextButton(onClick = { state.phase = TerrainPhase.Idle; state.retry++ }) {
+            // The message stays until loading starts again (iOS terrainRetry += 1).
+            TextButton(onClick = { state.retry++ }) {
                 Text(stringResource(R.string.try_again), color = p.accentText, style = Tokens.Type.button.style())
             }
         }
@@ -456,15 +474,7 @@ fun TerrainActions(state: TerrainCardState, pro: Boolean) {
 /** Writes the 1080 × 1920 PNG and opens the share sheet (iOS ShareLink, preview "RoadPrint trip card"). */
 private suspend fun shareTerrain(context: Context, picture: Bitmap) {
     val file = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "cards").apply { mkdirs() }
-        File(dir, "RoadPrint-trip-terrain.png").also { f -> f.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        File(CardFiles.dir(context), "RoadPrint-trip-terrain.png").also { f -> f.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newUri(context.contentResolver, context.getString(R.string.share_card_preview), uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    CardFiles.share(context, file, "image/png", context.getString(R.string.share_card_preview))
 }
