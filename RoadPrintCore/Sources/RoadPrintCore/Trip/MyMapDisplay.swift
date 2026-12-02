@@ -1,9 +1,9 @@
 import Foundation
 
-// "My map" decided in the core, for apps that draw it from here (the Android app today). Same rules as iOS
-// App/Home/MyMapView.swift (WorldArea, HeatTrip, MapFilter, MyMapLogic and the screen's subtitle and states);
-// iOS moves onto these after the App Store launch (AGENTS.md §7.9). The names differ from the iOS app's own
-// types so both can live side by side until then.
+// "My map" decided in the core. Android draws it from `MyMapDisplay`. iOS App/Home/MyMapView.swift uses
+// `HeatWorldArea`, `HeatTripInfo`, `HeatMapFilter` and `MyMapRules` (under its older names WorldArea, HeatTrip,
+// MapFilter and MyMapLogic) and App/Share/MyMapCard.swift the card's map layout; the screen's subtitle and
+// states and the card's label choice are still iOS copies until after the App Store launch (AGENTS.md §7.9).
 
 /// A part of the world that fits one map: trips in Europe and in America are never drawn together.
 public enum HeatWorldArea: String, Sendable, Codable, CaseIterable {

@@ -1,11 +1,11 @@
 import SwiftUI
 import RoadPrintCore
 
-/// A part of the world that fits one map. Trips in Europe and trips in America are never drawn on
-/// one map: the lines would be specks on an ocean.
-enum WorldArea: String, CaseIterable, Hashable, Sendable {
-    case northAmerica, southAmerica, europe, africa, asia, oceania
+/// A part of the world that fits one map (the core's `HeatWorldArea`). Trips in Europe and trips
+/// in America are never drawn on one map: the lines would be specks on an ocean.
+typealias WorldArea = HeatWorldArea
 
+extension HeatWorldArea {
     var name: String {
         switch self {
         case .northAmerica: String(localized: "North America", comment: "My map: part of the world.")
@@ -16,151 +16,44 @@ enum WorldArea: String, CaseIterable, Hashable, Sendable {
         case .oceania: String(localized: "Oceania", comment: "My map: part of the world.")
         }
     }
-
-    /// Rough boxes: good enough to keep far-apart trips on separate maps.
-    static func of(latitude: Double, longitude: Double) -> WorldArea {
-        if longitude < -25 { return latitude >= 13 ? .northAmerica : .southAmerica }
-        if longitude >= 110, latitude < 0 { return .oceania }
-        if longitude >= 60 { return .asia }
-        if latitude >= 36 { return .europe }
-        if longitude >= 35, latitude >= 12 { return .asia }
-        return .africa
-    }
 }
 
-/// One processed trip: as much of it as the heat map and its filters need.
-struct HeatTrip: Identifiable, Equatable, Sendable {
-    let id: UUID
-    let date: Date
-    let distanceMeters: Double
-    let segments: [RouteSegment]
-    let regions: [PlaceRef]
-    let countries: [PlaceRef]
-    /// The road the trip spent the most time on, when it is known.
-    let mainRoad: MainRoad?
-    /// Nil only for a trip with no position at all.
-    let area: WorldArea?
-}
+/// One processed trip: as much of it as the heat map and its filters need (the core's `HeatTripInfo`).
+typealias HeatTrip = HeatTripInfo
 
-extension HeatTrip {
-    /// "I-80", "E67": the main road's name, which the road filter uses.
-    var road: String? { mainRoad.map(TripDisplay.roadName) }
+/// What "My map" shows (the core's `HeatMapFilter`).
+typealias MapFilter = HeatMapFilter
 
-    /// Nil for a trip that is still recording or isn't processed yet.
-    init?(_ trip: Trip) {
-        guard trip.status != .recording, let route = trip.route else { return nil }
-        let segments = route.segments.filter { $0.points.count > 1 }
-        var area: WorldArea?
-        if let first = segments.first?.points.first {
-            area = WorldArea.of(latitude: first.latitude, longitude: first.longitude)
-        } else if let start = route.start {
-            area = WorldArea.of(latitude: start.centerLatitude, longitude: start.centerLongitude)
-        }
-        self.init(id: trip.id, date: trip.startedAt ?? trip.createdAt,
-                  distanceMeters: trip.summary?.distanceMeters ?? 0, segments: segments,
-                  regions: trip.places?.regions ?? [], countries: trip.places?.countries ?? [],
-                  mainRoad: trip.mainRoad, area: area)
-    }
-}
-
-/// What "My map" shows.
-struct MapFilter: Equatable, Sendable {
-    enum Period: Hashable, Sendable { case last30Days, allTime }
-
-    /// Nil: the part of the world with the most trips.
-    var area: WorldArea?
-    var period: Period = .allTime
-    /// Only with `allTime`.
-    var year: Int?
-    /// A region or country code.
-    var placeCode: String?
-    var road: String?
-
-    var isNarrowed: Bool { (period == .allTime && year != nil) || placeCode != nil || road != nil }
-}
-
+/// The core's `MyMapRules` with the app's defaults, plus the app's own words.
 enum MyMapLogic {
+    typealias TopRoad = MyMapRules.TopRoad
+
     /// The parts of the world the trips are in, busiest first.
-    static func areas(_ trips: [HeatTrip]) -> [WorldArea] {
-        var counts: [WorldArea: Int] = [:]
-        for trip in trips { if let area = trip.area { counts[area, default: 0] += 1 } }
-        return WorldArea.allCases.filter { counts[$0] != nil }.sorted { counts[$0, default: 0] > counts[$1, default: 0] }
-    }
+    static func areas(_ trips: [HeatTrip]) -> [WorldArea] { MyMapRules.areas(trips) }
 
     /// The area on the map: the chosen one while it has trips, otherwise the busiest.
     /// Nil when every trip is in one part of the world.
     static func shownArea(_ trips: [HeatTrip], chosen: WorldArea?) -> WorldArea? {
-        let all = areas(trips)
-        guard all.count > 1 else { return nil }
-        if let chosen, all.contains(chosen) { return chosen }
-        return all.first
+        MyMapRules.shownArea(trips, chosen: chosen)
     }
 
-    static func inArea(_ trips: [HeatTrip], _ area: WorldArea?) -> [HeatTrip] {
-        guard let area else { return trips }
-        return trips.filter { $0.area == nil || $0.area == area }
-    }
+    static func inArea(_ trips: [HeatTrip], _ area: WorldArea?) -> [HeatTrip] { MyMapRules.inArea(trips, area) }
 
     /// The trips of the shown area that pass the period, year, place and road filters.
     static func filtered(_ trips: [HeatTrip], by filter: MapFilter, now: Date, calendar: Calendar = .current) -> [HeatTrip] {
-        let cutoff = calendar.date(byAdding: .day, value: -30, to: now) ?? now
-        return inArea(trips, shownArea(trips, chosen: filter.area)).filter { trip in
-            switch filter.period {
-            case .last30Days:
-                if trip.date < cutoff { return false }
-            case .allTime:
-                if let year = filter.year, calendar.component(.year, from: trip.date) != year { return false }
-            }
-            if let code = filter.placeCode, !(trip.regions + trip.countries).contains(where: { $0.code == code }) {
-                return false
-            }
-            if let road = filter.road, trip.road != road { return false }
-            return true
-        }
+        MyMapRules.filtered(trips, by: filter, now: now, calendar: calendar)
     }
 
     /// Newest first.
     static func years(_ trips: [HeatTrip], calendar: Calendar = .current) -> [Int] {
-        Set(trips.map { calendar.component(.year, from: $0.date) }).sorted(by: >)
-    }
-
-    private static func distinct(_ refs: [PlaceRef]) -> [PlaceRef] {
-        var seen = Set<String>()
-        return refs.filter { seen.insert($0.code).inserted }
+        MyMapRules.years(trips, calendar: calendar)
     }
 
     /// The countries when the trips cross more than one, otherwise the regions. By name.
-    static func places(_ trips: [HeatTrip]) -> [PlaceRef] {
-        let countries = distinct(trips.flatMap(\.countries))
-        let refs = countries.count > 1 ? countries : distinct(trips.flatMap(\.regions))
-        return refs.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-    }
-
-    /// One road's share of the trips: a row of Top roads.
-    struct TopRoad: Identifiable, Equatable, Sendable {
-        let road: MainRoad
-        /// "I-80": also the road filter's value.
-        let name: String
-        let trips: Int
-        let meters: Double
-        var id: String { name }
-    }
+    static func places(_ trips: [HeatTrip]) -> [PlaceRef] { MyMapRules.places(trips) }
 
     /// The roads most trips were mostly on, busiest first.
-    static func topRoads(_ trips: [HeatTrip], limit: Int = 5) -> [TopRoad] {
-        var groups: [String: TopRoad] = [:]
-        for trip in trips {
-            guard let road = trip.mainRoad, let name = trip.road else { continue }
-            let before = groups[name]
-            groups[name] = TopRoad(road: road, name: name, trips: (before?.trips ?? 0) + 1,
-                                   meters: (before?.meters ?? 0) + trip.distanceMeters)
-        }
-        return Array(groups.values.sorted {
-            $0.trips != $1.trips ? $0.trips > $1.trips
-                : $0.meters != $1.meters ? $0.meters > $1.meters
-                : $0.name.localizedStandardCompare($1.name) == .orderedAscending
-        }.prefix(limit))
-    }
+    static func topRoads(_ trips: [HeatTrip], limit: Int = 5) -> [TopRoad] { MyMapRules.topRoads(trips, limit: limit) }
 
     /// "1 trip", "12 trips".
     static func tripCount(_ count: Int) -> String {
@@ -168,31 +61,15 @@ enum MyMapLogic {
             : String(localized: "\(count) trips", comment: "My map share card; the placeholder is a number above 1.")
     }
 
-    static func roads(_ trips: [HeatTrip]) -> [String] {
-        Set(trips.compactMap(\.road)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-    }
+    static func roads(_ trips: [HeatTrip]) -> [String] { MyMapRules.roads(trips) }
 
     /// (38, "states"): what the trips cross, with the right word.
     static func placeCount(_ trips: [HeatTrip]) -> (count: Int, noun: String)? {
-        ShareCardText.placeCount(TripPlaces(countries: distinct(trips.flatMap(\.countries)),
-                                            regions: distinct(trips.flatMap(\.regions))))
+        MyMapRules.placeCount(trips).map { (count: $0.count, noun: ShareCardText.placeNoun($0.noun)) }
     }
 
     /// Width over height of the map, so a wide country gets a wide map and no empty band.
-    static func aspect(_ trips: [HeatTrip]) -> Double {
-        var south = Double.infinity, north = -Double.infinity, west = Double.infinity, east = -Double.infinity
-        for trip in trips {
-            for segment in trip.segments {
-                for point in segment.points {
-                    south = min(south, point.latitude); north = max(north, point.latitude)
-                    west = min(west, point.longitude); east = max(east, point.longitude)
-                }
-            }
-        }
-        guard south.isFinite, west.isFinite, north > south else { return 1.15 }
-        let width = (east - west) * cos((south + north) / 2 * .pi / 180)
-        return min(1.55, max(1.0, width / (north - south)))
-    }
+    static func aspect(_ trips: [HeatTrip]) -> Double { MyMapRules.aspect(trips) }
 
     /// The total distance for the totals row: "5,243" in full, then "60.3K", "725K".
     static func totalDistance(meters: Double, unit: DistanceUnit, locale: Locale = .current) -> (value: String, unit: String) {
@@ -203,7 +80,7 @@ enum MyMapLogic {
     }
 
     /// The right end of the legend: the busiest road, or the scale's floor when nothing is busy yet.
-    static func legendMax(_ maxCount: Int) -> Int { max(maxCount, HeatMap.fullScaleCount) }
+    static func legendMax(_ maxCount: Int) -> Int { MyMapRules.legendMax(maxCount) }
 
     /// "198 trips · 38 states".
     static func tripsLine(_ trips: [HeatTrip]) -> String {
@@ -528,7 +405,7 @@ struct MyMapScreen: View {
             VStack(alignment: .leading, spacing: RPSpace.m) {
                 RPSectionTitle(title: "Top roads")
                 VStack(spacing: 0) {
-                    ForEach(Array(top.enumerated()), id: \.element.id) { index, item in
+                    ForEach(Array(top.enumerated()), id: \.element.name) { index, item in
                         if index > 0 {
                             Rectangle().fill(Color.RP.border).frame(height: 1)
                                 .padding(.leading, RPSpace.l)
