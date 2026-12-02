@@ -17,6 +17,14 @@ import android.net.Uri
 import android.text.format.DateFormat
 import androidx.core.content.res.ResourcesCompat
 import com.rimasbac.roadprint.R
+import com.rimasbac.roadprint.core.contract.CardTextAnchor
+import com.rimasbac.roadprint.core.contract.DistanceUnit
+import com.rimasbac.roadprint.core.contract.MainRoad
+import com.rimasbac.roadprint.core.contract.PrintLayoutResponse
+import com.rimasbac.roadprint.core.contract.PrintPaint
+import com.rimasbac.roadprint.core.contract.PrintShape
+import com.rimasbac.roadprint.core.contract.ShareCardDisplay
+import com.rimasbac.roadprint.core.contract.raw
 import com.rimasbac.roadprint.design.RoadSignSpec
 import com.rimasbac.roadprint.ui.Format
 import org.json.JSONArray
@@ -160,35 +168,36 @@ object PrintAssets {
 /** The words of the Print card (iOS PrintCardContent.input), from the core's share-card values. */
 object PrintCardContent {
     /** (label, value) stats, in order: moving time, places, highest point. */
-    fun stats(context: Context, card: JSONObject): List<Pair<String, String>> {
-        val out = mutableListOf(context.getString(R.string.moving_time) to Format.duration(card.getDouble("movingSeconds")))
-        if (card.has("placeCount") && !card.isNull("placeCount")) {
-            out += CardTexts.noun(context, card.getString("placeNoun")) to NumberFormat.getIntegerInstance().format(card.getInt("placeCount"))
+    fun stats(context: Context, card: ShareCardDisplay): List<Pair<String, String>> {
+        val out = mutableListOf(context.getString(R.string.moving_time) to Format.duration(card.movingSeconds))
+        card.placeCount?.let { count ->
+            out += CardTexts.noun(context, card.placeNoun.orEmpty()) to NumberFormat.getIntegerInstance().format(count)
         }
-        altitude(context, card)?.let { if (card.optBoolean("routeHasAltitude")) out += context.getString(R.string.highest_point) to it }
+        altitude(context, card)?.let { if (card.routeHasAltitude) out += context.getString(R.string.highest_point) to it }
         return out
     }
 
-    private fun altitude(context: Context, card: JSONObject) =
-        if (card.has("summitAltitude") && !card.isNull("summitAltitude")) Format.altitude(context, card.getDouble("summitAltitude"), card.optString("altitudeUnit", "foot")) else null
+    private fun altitude(context: Context, card: ShareCardDisplay) =
+        card.summitAltitude?.let { Format.altitude(context, it, card.altitudeUnit.raw()) }
 
-    fun strings(context: Context, card: JSONObject): JSONObject {
-        val day = card.getJSONObject("day")
+    /** The request's words for the core's Print layout (built here as JSON; the layout comes back typed). */
+    fun strings(context: Context, card: ShareCardDisplay): JSONObject {
+        val day = card.day
         val utc = TimeZone.getTimeZone("UTC")
-        val date = Calendar.getInstance(utc).apply { clear(); set(day.getInt("year"), day.getInt("month") - 1, day.getInt("day"), 12, 0) }.time
+        val date = Calendar.getInstance(utc).apply { clear(); set(day.year, day.month - 1, day.day, 12, 0) }.time
         val locale = Locale.getDefault()
         val dateText = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"), locale).apply { timeZone = utc }.format(date)
-        val miles = card.getString("unit") == "miles"
-        val title = card.getJSONArray("printTitle")
-        val road = card.optJSONObject("mainRoad")
+        val miles = card.unit == DistanceUnit.MILES
+        val title = card.printTitle
+        val road = card.mainRoad
         val signAspect = road?.let {
-            val w = RoadSignSpec.width(context, it.getString("network"), it.getString("ref"), 44f, 132f)
+            val w = RoadSignSpec.width(context, it.network.raw(), it.ref, 44f, 132f)
             if (w > 0) w / 44f else null
         }
         return JSONObject().apply {
-            put("from", title.optString(0)); put("to", title.optString(1)); put("date", dateText); put("wordmark", "RoadPrint")
-            put("startLabel", card.optString("startLabel")); put("endLabel", card.optString("endLabel"))
-            put("distanceValue", NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(card.getDouble("distance")))
+            put("from", title.getOrElse(0) { "" }); put("to", title.getOrElse(1) { "" }); put("date", dateText); put("wordmark", "RoadPrint")
+            put("startLabel", card.startLabel.orEmpty()); put("endLabel", card.endLabel.orEmpty())
+            put("distanceValue", NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(card.distance))
             put("distanceUnit", context.getString(if (miles) R.string.miles else R.string.unit_km).uppercase(locale))
             put("stats", JSONArray().apply { stats(context, card).forEach { (l, v) -> put(JSONArray().put(l).put(v)) } })
             put("elevationKicker", context.getString(R.string.elevation))
@@ -203,64 +212,65 @@ object PrintCardContent {
  * route glow, the elevation fill, then the art, over the backdrop. Layout units are export pixels (1080 wide).
  */
 object PrintCardArt {
-    private fun color(layout: JSONObject, paint: String, opacity: Double = 1.0): Int {
-        val hex = layout.getJSONObject("colors").optString(paint, "#ffffff")
+    private fun color(layout: PrintLayoutResponse, paint: PrintPaint, opacity: Double = 1.0): Int {
+        val hex = layout.colors[paint] ?: "#ffffff"
         val rgb = android.graphics.Color.parseColor(hex)
         return android.graphics.Color.argb((opacity.coerceIn(0.0, 1.0) * 255).toInt(), android.graphics.Color.red(rgb),
             android.graphics.Color.green(rgb), android.graphics.Color.blue(rgb))
     }
 
-    private fun points(a: JSONArray): Path = Path().apply {
+    private fun points(a: List<Double>): Path = Path().apply {
         var i = 0
-        while (i + 1 < a.length()) {
-            val x = a.getDouble(i).toFloat(); val y = a.getDouble(i + 1).toFloat()
+        while (i + 1 < a.size) {
+            val x = a[i].toFloat(); val y = a[i + 1].toFloat()
             if (i == 0) moveTo(x, y) else lineTo(x, y)
             i += 2
         }
     }
 
-    private fun stroke(width: Double, color: Int, dash: JSONArray? = null) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private fun stroke(width: Double, color: Int, dash: List<Double>? = null) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = width.toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
         this.color = color
-        if (dash != null) pathEffect = DashPathEffect(FloatArray(dash.length()) { max(dash.getDouble(it), 0.01).toFloat() }, 0f)
+        if (dash != null) pathEffect = DashPathEffect(FloatArray(dash.size) { max(dash[it], 0.01).toFloat() }, 0f)
     }
 
     /** Every mark and text of the card, in export pixels. */
-    private fun art(context: Context, c: Canvas, layout: JSONObject, road: JSONObject?) {
-        val art = layout.getJSONArray("art")
-        for (i in 0 until art.length()) {
-            val s = art.getJSONObject(i)
-            when (s.getString("type")) {
-                "text" -> {
-                    val st = s.getJSONObject("style")
-                    val p = CardFonts.paint(st.getString("family"), st.getInt("weight"), st.getDouble("size").toFloat(), st.getDouble("tracking").toFloat()).apply {
-                        color = color(layout, s.getString("paint"), s.optDouble("opacity", 1.0))
-                        textAlign = when (s.getString("anchor")) { "middle" -> Paint.Align.CENTER; "end" -> Paint.Align.RIGHT; else -> Paint.Align.LEFT }
+    private fun art(context: Context, c: Canvas, layout: PrintLayoutResponse, road: MainRoad?) {
+        for (s in layout.art) {
+            when (s) {
+                is PrintShape.Text -> {
+                    val st = s.style
+                    val p = CardFonts.paint(st.family, st.weight, st.size.toFloat(), st.tracking.toFloat()).apply {
+                        color = color(layout, s.paint, s.opacity)
+                        textAlign = when (s.anchor) {
+                            CardTextAnchor.MIDDLE -> Paint.Align.CENTER
+                            CardTextAnchor.END -> Paint.Align.RIGHT
+                            CardTextAnchor.START -> Paint.Align.LEFT
+                        }
                     }
-                    c.drawText(s.getString("string"), s.getDouble("x").toFloat(), s.getDouble("baseline").toFloat(), p)
+                    c.drawText(s.string, s.x.toFloat(), s.baseline.toFloat(), p)
                 }
-                "stroke" -> {
-                    val p = stroke(s.getDouble("width"), color(layout, s.getString("paint"), s.optDouble("opacity", 1.0)), s.optJSONArray("dash"))
-                    val runs = s.getJSONArray("runs")
-                    for (r in 0 until runs.length()) if (runs.getJSONArray(r).length() >= 4) c.drawPath(points(runs.getJSONArray(r)), p)
+                is PrintShape.Stroke -> {
+                    val p = stroke(s.width, color(layout, s.paint, s.opacity), s.dash)
+                    for (run in s.runs) if (run.size >= 4) c.drawPath(points(run), p)
                 }
-                "fillCircle" -> c.drawCircle(s.getDouble("x").toFloat(), s.getDouble("y").toFloat(), s.getDouble("radius").toFloat(),
-                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(layout, s.getString("paint"), s.optDouble("opacity", 1.0)) })
-                "strokeCircle" -> c.drawCircle(s.getDouble("x").toFloat(), s.getDouble("y").toFloat(), s.getDouble("radius").toFloat(),
-                    stroke(s.getDouble("width"), color(layout, s.getString("paint"), s.optDouble("opacity", 1.0)), s.optJSONArray("dash")))
-                "dot" -> {
-                    val x = s.getDouble("x").toFloat(); val y = s.getDouble("y").toFloat(); val r = s.getDouble("radius").toFloat()
-                    c.drawCircle(x, y, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(layout, s.getString("fill")) })
+                is PrintShape.FillCircle -> c.drawCircle(s.x.toFloat(), s.y.toFloat(), s.radius.toFloat(),
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(layout, s.paint, s.opacity) })
+                is PrintShape.StrokeCircle -> c.drawCircle(s.x.toFloat(), s.y.toFloat(), s.radius.toFloat(),
+                    stroke(s.width, color(layout, s.paint, s.opacity), s.dash))
+                is PrintShape.Dot -> {
+                    val x = s.x.toFloat(); val y = s.y.toFloat(); val r = s.radius.toFloat()
+                    c.drawCircle(x, y, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = color(layout, s.fill) })
                     c.drawCircle(x, y, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        style = Paint.Style.STROKE; strokeWidth = s.getDouble("strokeWidth").toFloat()
-                        color = color(layout, s.getString("stroke"), s.optDouble("strokeOpacity", 1.0))
+                        style = Paint.Style.STROKE; strokeWidth = s.strokeWidth.toFloat()
+                        color = color(layout, s.stroke, s.strokeOpacity)
                     })
                 }
-                "arrow" -> c.drawPath(points(s.getJSONArray("points")), stroke(s.getDouble("width"), color(layout, s.getString("paint"))))
-                "sign" -> if (road != null) {
-                    val h = (s.getDouble("maxY") - s.getDouble("minY")).toFloat()
-                    RoadSignSpec.layout(context, road.getString("network"), road.getString("ref"), h)?.let {
-                        RoadSignSpec.draw(context, c, it, s.getDouble("minX").toFloat(), s.getDouble("minY").toFloat(), h)
+                is PrintShape.Arrow -> c.drawPath(points(s.points), stroke(s.width, color(layout, s.paint)))
+                is PrintShape.Sign -> if (road != null) {
+                    val h = (s.maxY - s.minY).toFloat()
+                    RoadSignSpec.layout(context, road.network.raw(), road.ref, h)?.let {
+                        RoadSignSpec.draw(context, c, it, s.minX.toFloat(), s.minY.toFloat(), h)
                     }
                 }
             }
@@ -268,7 +278,7 @@ object PrintCardArt {
     }
 
     /** The 1080 × 1920 picture: over `backdrop` (full bleed), or transparent when it is null. */
-    fun render(context: Context, layout: JSONObject, road: JSONObject?, backdrop: Bitmap?, scale: Float = 1f): Bitmap {
+    fun render(context: Context, layout: PrintLayoutResponse, road: MainRoad?, backdrop: Bitmap?, scale: Float = 1f): Bitmap {
         val w = (1080 * scale).toInt(); val h = (1920 * scale).toInt()
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
@@ -284,8 +294,8 @@ object PrintCardArt {
         // 1. The soft shadow (light ink) or halo (dark ink): a wide pass and a tight pass drawn twice. iOS draws
         // them as shadows of radius 2·blur, whose Gaussian sigma is half the radius: the token's blur, as in the
         // design's SVG (Design/cards/print/README.md).
-        val sh = layout.getJSONObject("shadow")
-        val shadowRgb = android.graphics.Color.parseColor(sh.getString("color"))
+        val sh = layout.shadow
+        val shadowRgb = android.graphics.Color.parseColor(sh.color)
         fun shadowPass(sigma: Double, dy: Double, opacity: Double) {
             if (opacity <= 0 || sigma <= 0) return
             val offset = IntArray(2)
@@ -295,30 +305,29 @@ object PrintCardArt {
             c.drawBitmap(alpha, offset[0].toFloat(), offset[1] + (dy * scale).toFloat(), paint)
             alpha.recycle()
         }
-        shadowPass(sh.getDouble("blur"), sh.getDouble("offsetY"), sh.getDouble("opacity"))
-        repeat(2) { shadowPass(sh.getDouble("tightBlur") + sh.getDouble("tightSpread") / 2, sh.getDouble("tightOffsetY"), sh.getDouble("tightOpacity")) }
+        shadowPass(sh.blur, sh.offsetY, sh.opacity)
+        repeat(2) { shadowPass(sh.tightBlur + sh.tightSpread / 2, sh.tightOffsetY, sh.tightOpacity) }
 
         c.save()
         c.scale(scale, scale)
         // 2. The route glow (light ink only).
-        val glow = layout.getJSONArray("glow")
-        if (glow.length() > 0) {
-            val g = layout.getJSONObject("glowStyle")
+        val glow = layout.glow
+        if (glow.isNotEmpty()) {
+            val g = layout.glowStyle
             // iOS blur(radius: blur): a Gaussian of sigma blur, in layout pixels (the canvas is scaled).
-            val p = stroke(g.getDouble("width"), color(layout, "route", g.getDouble("opacity"))).apply {
-                maskFilter = gaussian(g.getDouble("blur").toFloat())
+            val p = stroke(g.width, color(layout, PrintPaint.ROUTE, g.opacity)).apply {
+                maskFilter = gaussian(g.blur.toFloat())
             }
-            for (i in 0 until glow.length()) c.drawPath(points(glow.getJSONArray(i)), p)
+            for (run in glow) c.drawPath(points(run), p)
         }
         // 3. The elevation fill, above the shadow so the shadow never greys it.
-        layout.optJSONObject("elevationFill")?.let { fill ->
-            val top = fill.getDouble("top").toFloat(); val bottom = fill.getDouble("bottom").toFloat()
+        layout.elevationFill?.let { fill ->
+            val top = fill.top.toFloat(); val bottom = fill.bottom.toFloat()
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, top, 0f, bottom, color(layout, "route", layout.getDouble("fillTopOpacity")),
-                    color(layout, "route", layout.getDouble("fillBottomOpacity")), Shader.TileMode.CLAMP)
+                shader = LinearGradient(0f, top, 0f, bottom, color(layout, PrintPaint.ROUTE, layout.fillTopOpacity),
+                    color(layout, PrintPaint.ROUTE, layout.fillBottomOpacity), Shader.TileMode.CLAMP)
             }
-            val runs = fill.getJSONArray("runs")
-            for (i in 0 until runs.length()) if (runs.getJSONArray(i).length() > 4) c.drawPath(points(runs.getJSONArray(i)).apply { close() }, p)
+            for (run in fill.runs) if (run.size > 4) c.drawPath(points(run).apply { close() }, p)
         }
         c.restore()
         // 4. The art.

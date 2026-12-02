@@ -7,10 +7,16 @@ import com.rimasbac.roadprint.core.contract.ExportNamesResponse
 import com.rimasbac.roadprint.core.contract.ImportFileResponse
 import com.rimasbac.roadprint.core.contract.ImportPreviewResponse
 import com.rimasbac.roadprint.core.contract.MainRoad
+import com.rimasbac.roadprint.core.contract.MapScene
+import com.rimasbac.roadprint.core.contract.MyMapCardDisplay
+import com.rimasbac.roadprint.core.contract.MyMapDisplay
 import com.rimasbac.roadprint.core.contract.OpenResponse
 import com.rimasbac.roadprint.core.contract.OverviewResponse
+import com.rimasbac.roadprint.core.contract.PrintLayoutResponse
 import com.rimasbac.roadprint.core.contract.ProfileDisplay
 import com.rimasbac.roadprint.core.contract.RecordingResponse
+import com.rimasbac.roadprint.core.contract.ShareCardDisplay
+import com.rimasbac.roadprint.core.contract.TerrainPlanResponse
 import com.rimasbac.roadprint.core.contract.TripDetailDisplay
 import com.rimasbac.roadprint.core.contract.TripIdResponse
 import com.rimasbac.roadprint.core.contract.TripRowDisplay
@@ -24,7 +30,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -38,6 +43,10 @@ data class OpenResult(val recording: Boolean, val recovery: Recovery?)
 data class RecordingInfo(val id: String, val startedAtMs: Long, val points: Int)
 data class Overview(val careerDistance: Double, val trips: Int, val movingSeconds: Double)
 data class Road(val network: String, val ref: String, val name: String)
+
+/** The road sign and name for a core `MainRoad` and its display name (the ref when the name is missing or empty). */
+fun roadOf(road: MainRoad?, name: String?): Road? =
+    road?.let { Road(it.network.raw(), it.ref, name?.ifEmpty { null } ?: it.ref) }
 
 /** What importing a file would do (iOS import preview sheet). */
 data class ImportPreview(val found: Int, val alreadyHere: Int, val importCount: Int, val noTimes: Int, val tooShort: Int, val recording: Int)
@@ -62,13 +71,14 @@ data class TripDetail(
     val id: String, val startedAtMs: Long, val endedAtMs: Long?, val status: String, val distance: Double, val distanceExact: Double,
     val unit: String, val movingSeconds: Double, val gapCount: Int, val places: List<String>, val headerPlaces: List<String>,
     val placesLine: List<String>, val placesNoun: String, val road: Road?, val summitAltitude: Double?, val summitName: String?,
-    val altitudeUnit: String, val scene: JSONObject?, val hasMap: Boolean, val hasRouteLine: Boolean, val career: Career,
+    val altitudeUnit: String, val scene: MapScene?, val hasMap: Boolean, val hasRouteLine: Boolean, val career: Career,
     val profile: Profile?,
 )
 
 /**
  * Kotlin's door to the shared core. Results are decoded strictly into the contract classes (core/contract) and
- * mapped to the types the screens use; the card and My map results are still handed over raw. One thread runs every core call, in order: the last GPS fix
+ * mapped to the types the screens use, or handed over typed (cards, My map, the map scene). Only the Terrain render's
+ * layout is still read as JSON (it has no contract type yet). One thread runs every core call, in order: the last GPS fix
  * reaches the core before End, and blocking Swift calls never run on Swift's own threads.
  * Every call waits for [open].
  */
@@ -183,7 +193,7 @@ object CoreRepo {
         return call {
             Contract.decode<List<TripRowDisplay>>(Core.list(unit)).map { r ->
                 TripRow(r.id.lowercase(), r.startedAt, r.status.raw(), r.distance, r.distanceExact, r.movingSeconds,
-                    road(r.mainRoad, r.mainRoadName), r.placesLine)
+                    roadOf(r.mainRoad, r.mainRoadName), r.placesLine)
             }
         }
     }
@@ -191,18 +201,16 @@ object CoreRepo {
     suspend fun detail(id: String, widthDp: Double, heightDp: Double, areaFormat: String): TripDetail {
         val unit = unit()
         return call {
-            val bytes = Core.detail(id, unit, widthDp, heightDp, areaFormat)
-            val d = Contract.decode<TripDetailDisplay>(bytes)
+            val d = Contract.decode<TripDetailDisplay>(Core.detail(id, unit, widthDp, heightDp, areaFormat))
             val c = d.career
             TripDetail(
                 id = d.id.lowercase(), startedAtMs = d.startedAt, endedAtMs = d.endedAt,
                 status = d.status.raw(), distance = d.distance, distanceExact = d.distanceExact,
                 unit = unit, movingSeconds = d.movingSeconds, gapCount = d.gapCount,
                 places = d.places, headerPlaces = d.headerPlaces,
-                placesLine = d.placesLine, placesNoun = d.placesNoun.raw(), road = road(d.mainRoad, d.mainRoadName),
+                placesLine = d.placesLine, placesNoun = d.placesNoun.raw(), road = roadOf(d.mainRoad, d.mainRoadName),
                 summitAltitude = d.summitAltitude, summitName = d.summitName?.ifEmpty { null }, altitudeUnit = d.altitudeUnit.raw(),
-                // MapCanvas still draws the scene from JSON: it gets the core's own text, checked by the decode above.
-                scene = if (d.scene == null) null else JSONObject(String(bytes)).optJSONObject("scene"),
+                scene = d.scene,
                 hasMap = d.hasMap, hasRouteLine = d.hasRouteLine,
                 career = Career(c.total, c.added, c.remaining, c.goalReached, c.beforeFraction.toFloat(), c.afterFraction.toFloat()),
                 profile = d.profile?.let(::profile),
@@ -217,37 +225,38 @@ object CoreRepo {
         Contract.decode<ImportFileResponse>(Core.importFile(bytes, name)).ids.firstOrNull()
     }.also { notifyChanged() }
 
-    /** The core's `ShareCardDisplay` for a map card, raw (the card renderer reads it directly). */
-    suspend fun shareCard(id: String, style: String, areaFormat: String): JSONObject {
+    /** The core's `ShareCardDisplay` for a card style (the card renderers read it directly). */
+    suspend fun shareCard(id: String, style: String, areaFormat: String): ShareCardDisplay {
         val unit = unit()
-        return call { JSONObject(String(Core.shareCard(id, unit, style, areaFormat, java.util.TimeZone.getDefault().id))) }
+        return call { Contract.decode<ShareCardDisplay>(Core.shareCard(id, unit, style, areaFormat, java.util.TimeZone.getDefault().id)) }
     }
 
-    /** The core's `MyMapDisplay` for the Map tab, raw. `filter` is a HeatMapFilter as JSON. */
-    suspend fun myMap(filter: String, pro: Boolean, widthDp: Double): JSONObject {
+    /** The core's `MyMapDisplay` for the Map tab. `filter` is a HeatMapFilter as JSON. */
+    suspend fun myMap(filter: String, pro: Boolean, widthDp: Double): MyMapDisplay {
         val unit = unit()
         return call {
             Log.i(TAG, "myMap start")
             val bytes = Core.myMap(unit, filter.toByteArray(), pro, widthDp, java.util.TimeZone.getDefault().id)
             Log.i(TAG, "myMap done: ${bytes.size} bytes")
-            JSONObject(String(bytes))
+            Contract.decode<MyMapDisplay>(bytes)
         }
     }
 
-    /** The core's `MyMapCardDisplay` for Share my map, raw. */
-    suspend fun myMapCard(filter: String, pro: Boolean): JSONObject {
+    /** The core's `MyMapCardDisplay` for Share my map. */
+    suspend fun myMapCard(filter: String, pro: Boolean): MyMapCardDisplay {
         val unit = unit()
-        return call { JSONObject(String(Core.myMapCard(unit, filter.toByteArray(), pro, java.util.TimeZone.getDefault().id))) }
+        return call { Contract.decode<MyMapCardDisplay>(Core.myMapCard(unit, filter.toByteArray(), pro, java.util.TimeZone.getDefault().id)) }
     }
 
-    /** The core's Print card layout for `ink` ("light"/"dark"), raw. `strings` as PrintCardContent.strings builds it. */
-    suspend fun printLayout(id: String, strings: String, ink: String, hideElevation: Boolean, hiddenStats: List<String>): JSONObject = call {
-        JSONObject(String(Core.printLayout(id, strings.toByteArray(), ink, hideElevation, JSONArray(hiddenStats).toString().toByteArray(),
-            java.util.TimeZone.getDefault().id)))
+    /** The core's Print card layout for `ink` ("light"/"dark"). `strings` as PrintCardContent.strings builds it. */
+    suspend fun printLayout(id: String, strings: String, ink: String, hideElevation: Boolean, hiddenStats: List<String>): PrintLayoutResponse = call {
+        Contract.decode<PrintLayoutResponse>(Core.printLayout(id, strings.toByteArray(), ink, hideElevation,
+            JSONArray(hiddenStats).toString().toByteArray(), java.util.TimeZone.getDefault().id))
     }
 
-    /** The Terrain card's plan, raw: `{"mode", "zoom", "tiles": [[z, x, y]]}` (tile coordinates only, ADR 0006). */
-    suspend fun terrainPlan(id: String): JSONObject = call { JSONObject(String(Core.terrainPlan(id, java.util.TimeZone.getDefault().id))) }
+    /** The Terrain card's plan: tile coordinates only (ADR 0006). */
+    suspend fun terrainPlan(id: String): TerrainPlanResponse =
+        call { Contract.decode<TerrainPlanResponse>(Core.terrainPlan(id, java.util.TimeZone.getDefault().id)) }
 
     /** The Terrain card rendered by the core, packed as `Core.terrainRender` returns it. */
     suspend fun terrainRender(id: String, strings: String, tiles: ByteArray, landCover: ByteArray, landWidth: Int, landHeight: Int): ByteArray =
@@ -282,9 +291,6 @@ object CoreRepo {
     suspend fun cancelImport() = call { Core.cancelImport() }
 
     suspend fun deleteAll() = call { Core.deleteAll() }.also { notifyChanged() }
-
-    private fun road(road: MainRoad?, name: String?): Road? =
-        road?.let { Road(it.network.raw(), it.ref, name?.ifEmpty { null } ?: it.ref) }
 
     private fun profile(p: ProfileDisplay): Profile {
         fun point(o: ProfileDisplay.Point) = ProfilePoint(o.distance, o.altitude)

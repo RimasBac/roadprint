@@ -41,6 +41,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
+import com.rimasbac.roadprint.core.contract.DistanceUnit
+import com.rimasbac.roadprint.core.contract.MapScene
+import com.rimasbac.roadprint.core.contract.MyMapCardDisplay
+import com.rimasbac.roadprint.core.contract.raw
 import com.rimasbac.roadprint.design.LocalPalette
 import com.rimasbac.roadprint.design.Palette
 import com.rimasbac.roadprint.design.PrimaryButton
@@ -53,7 +57,6 @@ import com.rimasbac.roadprint.ui.compactDistance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.text.NumberFormat
 
@@ -64,15 +67,15 @@ class MyMapCardTexts(val distanceValue: String, val distanceUnit: String, val tr
         fun tripCount(context: Context, n: Int) =
             if (n == 1) context.getString(R.string.card_one_trip) else context.getString(R.string.card_trips, NumberFormat.getIntegerInstance().format(n))
 
-        fun make(context: Context, card: JSONObject, caption: String): MyMapCardTexts {
-            val miles = card.getString("unit") == "miles"
-            val value = NumberFormat.getNumberInstance().apply { minimumFractionDigits = 0; maximumFractionDigits = 1 }.format(card.getDouble("distance"))
-            val parts = mutableListOf(tripCount(context, card.getInt("tripCount")))
-            if (card.has("placeCount") && !card.isNull("placeCount")) {
-                parts += "${NumberFormat.getIntegerInstance().format(card.getInt("placeCount"))} ${CardTexts.noun(context, card.getString("placeNoun"))}"
+        fun make(context: Context, card: MyMapCardDisplay, caption: String): MyMapCardTexts {
+            val miles = card.unit == DistanceUnit.MILES
+            val value = NumberFormat.getNumberInstance().apply { minimumFractionDigits = 0; maximumFractionDigits = 1 }.format(card.distance)
+            val parts = mutableListOf(tripCount(context, card.tripCount))
+            card.placeCount?.let { count ->
+                parts += "${NumberFormat.getIntegerInstance().format(count)} ${CardTexts.noun(context, card.placeNoun.orEmpty())}"
             }
-            val top = card.optJSONObject("topRoad")?.let {
-                context.getString(R.string.card_most_driven, it.getString("name"), tripCount(context, it.getInt("trips")))
+            val top = card.topRoad?.let {
+                context.getString(R.string.card_most_driven, it.name, tripCount(context, it.trips))
             }
             return MyMapCardTexts(value, context.getString(if (miles) R.string.miles else R.string.unit_km), parts.joinToString(" · "),
                 caption, top, context.getString(R.string.card_made_with))
@@ -84,29 +87,26 @@ class MyMapCardTexts(val distanceValue: String, val distanceUnit: String, val tr
 object MyMapCardArt {
     private const val MARGIN = 24f
 
-    fun draw(context: Context, c: Canvas, card: JSONObject, t: MyMapCardTexts) {
+    fun draw(context: Context, c: Canvas, card: MyMapCardDisplay, t: MyMapCardTexts) {
         val night = Tokens.Night
         c.save()
         c.clipRect(0f, 0f, ShareCardArt.WIDTH, ShareCardArt.HEIGHT)
         c.drawColor(night.background.toArgb())
-        val mapHeight = card.getDouble("mapHeight").toFloat()
-        card.optJSONObject("heat")?.let { heat ->
-            val map = heat.getJSONObject("map")
+        val mapHeight = card.mapHeight.toFloat()
+        card.heat?.let { heat ->
+            val map = heat.map
             c.save()
             c.clipRect(0f, 0f, ShareCardArt.WIDTH, mapHeight)
-            val outlines = map.optJSONArray("outlines")
-            val regions = outlines?.let { o -> (0 until o.length()).count { o.getJSONObject(it).getString("kind") == "region" } } ?: 0
+            val regions = map.outlines.count { it.kind == MapScene.Outline.Kind.REGION }
             ShareCardArt.base(c, map, dark = true, regionBorders = regions <= 300)
-            HeatArt.draw(c, heat.getJSONArray("lines"), HeatArt.palette(Palette.night), glow = true, k = 1f, softHalo = 4f)
-            val labels = card.getJSONArray("labels")
-            for (i in 0 until labels.length()) {
-                val l = labels.getJSONObject(i)
-                val b = l.getJSONObject("bounds")
+            HeatArt.draw(c, heat, HeatArt.palette(Palette.night), glow = true, k = 1f, softHalo = 4f)
+            for (l in card.labels) {
+                val b = l.bounds
                 val paint = ShareCardArt.textPaint(ShareCardArt.inter(context, 600), 12.67f, night.textSecondary, tracking = 3f,
-                    alpha = l.getDouble("opacity").toFloat()).apply { textAlign = Paint.Align.CENTER }
-                val cx = (b.getDouble("x") + b.getDouble("width") / 2).toFloat()
-                val cy = (b.getDouble("y") + b.getDouble("height") / 2).toFloat()
-                c.drawText(l.getString("text").uppercase(), cx, ShareCardArt.centredBaseline(paint, cy), paint)
+                    alpha = l.opacity.toFloat()).apply { textAlign = Paint.Align.CENTER }
+                val cx = (b.x + b.width / 2).toFloat()
+                val cy = (b.y + b.height / 2).toFloat()
+                c.drawText(l.text.uppercase(), cx, ShareCardArt.centredBaseline(paint, cy), paint)
             }
             val bg = night.background
             c.drawRect(0f, 0f, ShareCardArt.WIDTH, 100f, Paint().apply {
@@ -135,13 +135,13 @@ object MyMapCardArt {
         val caption = ShareCardArt.textPaint(ShareCardArt.inter(context, 500), 10.5f, night.textSecondary)
         ShareCardArt.fit(caption, t.caption, ShareCardArt.WIDTH - 2 * MARGIN, 0.6f)
         c.drawText(t.caption, MARGIN, 453.33f, caption)
-        val road = card.optJSONObject("topRoad")
+        val road = card.topRoad
         if (road != null && t.topRoadLine != null) {
-            val r = road.getJSONObject("road")
+            val r = road.road
             var x = MARGIN
-            RoadSignSpec.layout(context, r.getString("network"), r.getString("ref"), 64f)?.let { layout ->
+            RoadSignSpec.layout(context, r.network.raw(), r.ref, 64f)?.let { layout ->
                 RoadSignSpec.draw(context, c, layout, x, 462.67f, 21.33f)
-                x += RoadSignSpec.width(context, r.getString("network"), r.getString("ref"), 21.33f, 64f) + 8f
+                x += RoadSignSpec.width(context, r.network.raw(), r.ref, 21.33f, 64f) + 8f
             }
             val line = ShareCardArt.textPaint(ShareCardArt.inter(context, 500), 10f, night.textSecondary)
             ShareCardArt.fit(line, t.topRoadLine, ShareCardArt.WIDTH - MARGIN - x, 0.7f)
@@ -159,7 +159,7 @@ fun MyMapShareSheet(filter: String, pro: Boolean, caption: String, onDone: () ->
         val context = LocalContext.current
         val p = LocalPalette.current
         val scope = rememberCoroutineScope()
-        var card by remember { mutableStateOf<Pair<JSONObject, MyMapCardTexts>?>(null) }
+        var card by remember { mutableStateOf<Pair<MyMapCardDisplay, MyMapCardTexts>?>(null) }
         var sharing by remember { mutableStateOf(false) }
         // Old card files go when the sheet opens and closes; the one last shared stays until the next open.
         DisposableEffect(Unit) {
@@ -180,13 +180,13 @@ fun MyMapShareSheet(filter: String, pro: Boolean, caption: String, onDone: () ->
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val shape = RoundedCornerShape(Tokens.Radius.card.dp)
                     val description = stringResource(R.string.share_map_preview)
-                    card?.let { (json, texts) ->
+                    card?.let { (display, texts) ->
                         androidx.compose.foundation.Canvas(Modifier.aspectRatio(ShareCardArt.WIDTH / ShareCardArt.HEIGHT).clip(shape)
                             .border(hairline(), p.border, shape).semantics { contentDescription = description }) {
                             drawIntoCanvas { c ->
                                 c.nativeCanvas.save()
                                 c.nativeCanvas.scale(size.width / ShareCardArt.WIDTH, size.width / ShareCardArt.WIDTH)
-                                MyMapCardArt.draw(context, c.nativeCanvas, json, texts)
+                                MyMapCardArt.draw(context, c.nativeCanvas, display, texts)
                                 c.nativeCanvas.restore()
                             }
                         }
@@ -208,7 +208,7 @@ fun MyMapShareSheet(filter: String, pro: Boolean, caption: String, onDone: () ->
     }
 }
 
-private suspend fun shareMap(context: Context, card: JSONObject, texts: MyMapCardTexts) {
+private suspend fun shareMap(context: Context, card: MyMapCardDisplay, texts: MyMapCardTexts) {
     val file = withContext(Dispatchers.Default) {
         val bitmap = ShareCardArt.render { MyMapCardArt.draw(context, it, card, texts) }
         File(CardFiles.dir(context), "RoadPrint-map.png").also { f -> f.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }

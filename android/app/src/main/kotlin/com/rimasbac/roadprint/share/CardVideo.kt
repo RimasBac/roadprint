@@ -8,9 +8,9 @@ import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import com.rimasbac.roadprint.core.contract.ShareCardDisplay
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import org.json.JSONObject
 import java.io.File
 
 /** What one frame of a map card shows (core `CardVideoFrame`): the route drawn so far and the fades. */
@@ -50,22 +50,19 @@ object CardVideo {
     }
 
     /** The core's frames for this card, or null when it has none (no map). */
-    fun plan(card: JSONObject): Plan? {
-        val video = card.optJSONObject("video") ?: return null
-        val frames = video.getJSONArray("frames")
-        val list = (0 until frames.length()).map { i ->
-            val f = frames.getJSONObject(i)
-            Frame(CardMotion(f.getDouble("progress").toFloat(), f.getDouble("summit").toFloat(), f.getDouble("end").toFloat()),
-                f.optBoolean("repeatsPrevious"))
+    fun plan(card: ShareCardDisplay): Plan? {
+        val video = card.video ?: return null
+        val list = video.frames.map { f ->
+            Frame(CardMotion(f.progress.toFloat(), f.summit.toFloat(), f.end.toFloat()), f.repeatsPrevious)
         }
-        return if (list.isEmpty()) null else Plan(video.getInt("fps"), list)
+        return if (list.isEmpty()) null else Plan(video.fps, list)
     }
 
     /**
      * Writes the card's video to `file` as MP4, calling `onProgress` with 0…1 after each frame. Run it off the
      * main thread; it stops when its coroutine is cancelled. Frames that look the same are drawn once.
      */
-    suspend fun write(context: Context, file: File, card: JSONObject, texts: CardTexts, onProgress: (Float) -> Unit) {
+    suspend fun write(context: Context, file: File, card: ShareCardDisplay, texts: CardTexts, onProgress: (Float) -> Unit) {
         val plan = plan(card) ?: error("no video for this card")
         // H.264 wants even sizes.
         val width = (ShareCardArt.WIDTH * ShareCardArt.EXPORT_SCALE).toInt() / 2 * 2

@@ -90,6 +90,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
+import com.rimasbac.roadprint.core.contract.MainRoad
+import com.rimasbac.roadprint.core.contract.PrintLayoutResponse
+import com.rimasbac.roadprint.core.contract.ShareCardDisplay
 import com.rimasbac.roadprint.design.Fonts
 import com.rimasbac.roadprint.design.LocalPalette
 import com.rimasbac.roadprint.design.PrimaryButton
@@ -106,7 +109,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 
 /** A style in the strip: its core name, its label and its bundled thumbnail. */
@@ -127,7 +129,7 @@ private class PrintState {
     var hideElevation by mutableStateOf(false)
     val hiddenStats = androidx.compose.runtime.mutableStateListOf<String>()
     /** The layout for the current ink and details, and the preview picture (and whether it is the Clear sticker). */
-    var layout by mutableStateOf<JSONObject?>(null)
+    var layout by mutableStateOf<PrintLayoutResponse?>(null)
     var preview by mutableStateOf<android.graphics.Bitmap?>(null)
     var previewClear by mutableStateOf(false)
     /** True while the layout and preview are made for the current backdrop and details. */
@@ -152,7 +154,7 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val areaFormat = stringResource(R.string.area_label)
-    val cards = remember { mutableStateMapOf<String, Pair<JSONObject, CardTexts>>() }
+    val cards = remember { mutableStateMapOf<String, Pair<ShareCardDisplay, CardTexts>>() }
     val pager = rememberPagerState { styles.size }
     var sharing by remember { mutableStateOf(false) }
     val print = remember { PrintState() }
@@ -212,7 +214,7 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
         if (layout == null) { print.preparing = false; return@LaunchedEffect }
         print.layout = layout
         print.preview = withContext(Dispatchers.Default) {
-            PrintCardArt.render(context, layout, card.optJSONObject("mainRoad"), PrintAssets.backdrop(context, backdrop, print.photo), scale = 0.5f)
+            PrintCardArt.render(context, layout, card.mainRoad, PrintAssets.backdrop(context, backdrop, print.photo), scale = 0.5f)
         }
         print.previewClear = backdrop == PrintBackdrop.Clear
         print.preparing = false
@@ -258,7 +260,7 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
                         Modifier.weight(1f), enabled = !sharing) {
                         sharing = true
                         scope.launch {
-                            runCatching { sharePrint(context, layout, printCard?.optJSONObject("mainRoad"), print.backdrop, print.photo) }
+                            runCatching { sharePrint(context, layout, printCard?.mainRoad, print.backdrop, print.photo) }
                             sharing = false
                         }
                     }
@@ -324,7 +326,7 @@ private fun ThumbnailPlaceholder(style: CardStyle) {
  * the card plays its video in a loop, frame by frame from the core's plan.
  */
 @Composable
-private fun CardPreview(style: CardStyle, card: Pair<JSONObject, CardTexts>?, animate: Boolean = false) {
+private fun CardPreview(style: CardStyle, card: Pair<ShareCardDisplay, CardTexts>?, animate: Boolean = false) {
     val context = LocalContext.current
     val plan = remember(card?.first) { card?.first?.let(CardVideo::plan) }
     val motion: () -> CardMotion = if (animate && plan != null) {
@@ -499,12 +501,12 @@ private fun FormatPicker(options: List<String>, selected: Int, onSelect: (Int) -
 
 /** "Details": switch the elevation strip and each stat on or off. Always there; disabled until the card is laid out. */
 @Composable
-private fun DetailsMenu(context: Context, card: JSONObject?, print: PrintState, enabled: Boolean, modifier: Modifier) {
+private fun DetailsMenu(context: Context, card: ShareCardDisplay?, print: PrintState, enabled: Boolean, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         SecondaryButton(stringResource(R.string.details), Modifier.fillMaxWidth(), enabled = enabled && card != null) { open = true }
         if (card != null) DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (card.optBoolean("routeHasAltitude")) {
+            if (card.routeHasAltitude) {
                 DetailToggle(stringResource(R.string.elevation), shown = !print.hideElevation) { print.hideElevation = !print.hideElevation }
             }
             for ((label, _) in PrintCardContent.stats(context, card)) {
@@ -526,7 +528,7 @@ private fun DetailToggle(label: String, shown: Boolean, onToggle: () -> Unit) {
 }
 
 /** The Print PNG: opaque over the backdrop, or a transparent sticker for Clear (preview "RoadPrint trip card"). */
-private suspend fun sharePrint(context: Context, layout: JSONObject, road: JSONObject?, backdrop: PrintBackdrop, photo: android.graphics.Bitmap?) {
+private suspend fun sharePrint(context: Context, layout: PrintLayoutResponse, road: MainRoad?, backdrop: PrintBackdrop, photo: android.graphics.Bitmap?) {
     val file = withContext(Dispatchers.Default) {
         val bitmap = PrintCardArt.render(context, layout, road, PrintAssets.backdrop(context, backdrop, photo))
         File(CardFiles.dir(context), "RoadPrint-print-${backdrop.id}.png").also { f -> f.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
@@ -535,7 +537,7 @@ private suspend fun sharePrint(context: Context, layout: JSONObject, road: JSONO
 }
 
 /** Writes the 1080 × 1920 PNG and opens the share sheet (iOS ShareLink, preview "RoadPrint trip card"). */
-private suspend fun sharePicture(context: Context, style: String, card: JSONObject, texts: CardTexts) {
+private suspend fun sharePicture(context: Context, style: String, card: ShareCardDisplay, texts: CardTexts) {
     val file = withContext(Dispatchers.Default) {
         val bitmap = ShareCardArt.export(context, card, texts)
         File(CardFiles.dir(context), "RoadPrint-trip-$style.png").also { f -> f.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
@@ -547,7 +549,7 @@ private suspend fun sharePicture(context: Context, style: String, card: JSONObje
 private val videoLock = Mutex()
 
 /** Writes `RoadPrint-trip-<style>.mp4` under cacheDir/cards (iOS CardVideo.write). */
-private suspend fun makeVideo(context: Context, style: String, card: JSONObject, texts: CardTexts, onProgress: (Float) -> Unit): File =
+private suspend fun makeVideo(context: Context, style: String, card: ShareCardDisplay, texts: CardTexts, onProgress: (Float) -> Unit): File =
     videoLock.withLock {
         withContext(Dispatchers.Default) {
             File(CardFiles.dir(context), "RoadPrint-trip-$style.mp4").also { CardVideo.write(context, it, card, texts, onProgress) }

@@ -4,8 +4,11 @@ import android.content.Context
 import android.text.format.DateFormat
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.Road
+import com.rimasbac.roadprint.core.contract.DistanceUnit
+import com.rimasbac.roadprint.core.contract.ShareCardDisplay
+import com.rimasbac.roadprint.core.contract.raw
+import com.rimasbac.roadprint.core.roadOf
 import com.rimasbac.roadprint.ui.Format
-import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Calendar
 import java.util.Locale
@@ -49,57 +52,51 @@ class CardTexts(
             else -> R.string.regions
         })
 
-        fun make(context: Context, card: JSONObject): CardTexts {
-            val miles = card.getString("unit") == "miles"
-            val distance = card.getDouble("distance")
+        fun make(context: Context, card: ShareCardDisplay): CardTexts {
+            val miles = card.unit == DistanceUnit.MILES
+            val distance = card.distance
             val value = NumberFormat.getNumberInstance().apply { minimumFractionDigits = 0; maximumFractionDigits = 1 }.format(distance)
             val unitWord = context.getString(if (miles) R.string.miles else R.string.unit_km)
-            val moving = card.getDouble("movingSeconds")
+            val moving = card.movingSeconds
 
             // The trip's day, printed as a calendar date in UTC (iOS ShareCardText).
-            val day = card.getJSONObject("day")
+            val day = card.day
             val utc = TimeZone.getTimeZone("UTC")
-            val date = Calendar.getInstance(utc).apply { clear(); set(day.getInt("year"), day.getInt("month") - 1, day.getInt("day"), 12, 0) }.time
+            val date = Calendar.getInstance(utc).apply { clear(); set(day.year, day.month - 1, day.day, 12, 0) }.time
             val locale = Locale.getDefault()
             fun format(skeleton: String) = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
                 .apply { timeZone = utc }.format(date)
-            val title = card.optString("title")
+            val title = card.title
             val subtitle = listOfNotNull(title.ifEmpty { null }, format("MMMd")).joinToString(" · ")
 
-            val count = if (card.has("placeCount") && !card.isNull("placeCount")) card.getInt("placeCount") else null
-            val countText = count?.let { "${NumberFormat.getIntegerInstance().format(it)} ${noun(context, card.getString("placeNoun"))}" }
-            val altitudeUnit = card.optString("altitudeUnit", "foot")
-            val altitude = if (card.has("summitAltitude") && !card.isNull("summitAltitude"))
-                Format.altitude(context, card.getDouble("summitAltitude"), altitudeUnit) else null
+            val count = card.placeCount
+            val countText = count?.let { "${NumberFormat.getIntegerInstance().format(it)} ${noun(context, card.placeNoun.orEmpty())}" }
+            val altitude = card.summitAltitude?.let { Format.altitude(context, it, card.altitudeUnit.raw()) }
 
-            val chipKinds = card.getJSONArray("chips")
-            val chips = (0 until chipKinds.length()).mapNotNull {
-                when (chipKinds.getString(it)) {
-                    "duration" -> Format.duration(moving)
-                    "places" -> countText
-                    else -> altitude
+            val chips = card.chips.mapNotNull {
+                when (it) {
+                    ShareCardDisplay.Chip.DURATION -> Format.duration(moving)
+                    ShareCardDisplay.Chip.PLACES -> countText
+                    ShareCardDisplay.Chip.ALTITUDE -> altitude
                 }
             }
-            val statKinds = card.getJSONArray("stats")
-            val stats = (0 until statKinds.length()).mapNotNull {
-                when (statKinds.getString(it)) {
-                    "distance" -> value to unitWord
-                    "hours" -> Format.clock(moving) to context.getString(R.string.card_hours)
-                    "places" -> count?.let { c -> NumberFormat.getIntegerInstance().format(c) to noun(context, card.getString("placeNoun")) }
-                    else -> altitude?.let { a ->
+            val stats = card.stats.mapNotNull {
+                when (it) {
+                    ShareCardDisplay.Stat.DISTANCE -> value to unitWord
+                    ShareCardDisplay.Stat.HOURS -> Format.clock(moving) to context.getString(R.string.card_hours)
+                    ShareCardDisplay.Stat.PLACES -> count?.let { c -> NumberFormat.getIntegerInstance().format(c) to noun(context, card.placeNoun.orEmpty()) }
+                    ShareCardDisplay.Stat.SUMMIT -> altitude?.let { a ->
                         val symbol = a.substringAfterLast(' ')
                         a.substringBeforeLast(' ') to context.getString(R.string.card_summit, symbol)
                     }
                 }
             }
-            val road = card.optJSONObject("mainRoad")?.let {
-                Road(it.getString("network"), it.getString("ref"), card.optString("mainRoadName").ifEmpty { it.getString("ref") })
-            }
+            val road = roadOf(card.mainRoad, card.mainRoadName)
             return CardTexts(
                 distanceValue = value, distanceAmount = distance, distanceUnit = unitWord, subtitle = subtitle, chips = chips,
                 title = title, longDate = format("EEEEMMMMdyyyy"), stats = stats,
-                startLabel = card.optString("startLabel").ifEmpty { null }, endLabel = card.optString("endLabel").ifEmpty { null },
-                summitLabel = card.optString("summitName").ifEmpty { context.getString(R.string.highest_point) },
+                startLabel = card.startLabel?.ifEmpty { null }, endLabel = card.endLabel?.ifEmpty { null },
+                summitLabel = card.summitName?.ifEmpty { null } ?: context.getString(R.string.highest_point),
                 summitAltitude = altitude, road = road, madeWith = context.getString(R.string.card_made_with),
             )
         }

@@ -67,6 +67,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
+import com.rimasbac.roadprint.core.contract.MainRoad
+import com.rimasbac.roadprint.core.contract.ShareCardDisplay
+import com.rimasbac.roadprint.core.contract.TerrainMode
+import com.rimasbac.roadprint.core.contract.raw
 import com.rimasbac.roadprint.design.Fonts
 import com.rimasbac.roadprint.design.PrimaryButton
 import com.rimasbac.roadprint.design.RoadSignSpec
@@ -109,7 +113,7 @@ class TerrainCardState {
 
 /** Prepares the card while it is the chosen style and the driver has Pro (iOS prepareTerrain). */
 @Composable
-fun rememberTerrainCard(tripId: String, card: JSONObject?, active: Boolean, pro: Boolean): TerrainCardState {
+fun rememberTerrainCard(tripId: String, card: ShareCardDisplay?, active: Boolean, pro: Boolean): TerrainCardState {
     val context = LocalContext.current
     val state = remember { TerrainCardState() }
     LaunchedEffect(active, pro, card, state.retry) {
@@ -134,40 +138,39 @@ fun rememberTerrainCard(tripId: String, card: JSONObject?, active: Boolean, pro:
 
 object TerrainCardPipeline {
     /** Plans the card, fetches its tiles, renders the relief and draws the overlays: the 1080 × 1920 picture. */
-    suspend fun prepare(context: Context, tripId: String, card: JSONObject, progress: (Double) -> Unit): Bitmap {
+    suspend fun prepare(context: Context, tripId: String, card: ShareCardDisplay, progress: (Double) -> Unit): Bitmap {
         val plan = CoreRepo.terrainPlan(tripId)
-        val tiles = plan.getJSONArray("tiles").let { a ->
-            (0 until a.length()).map { a.getJSONArray(it).let { t -> TerrainTileId(t.getInt(0), t.getInt(1), t.getInt(2)) } }
-        }
+        val tiles = plan.tiles.map { t -> TerrainTileId(t[0], t[1], t[2]) }
         val packed = TerrainTiles.packed(context, tiles, progress)
-        val strings = strings(context, card, flat = plan.optString("mode") == "flat")
+        val strings = strings(context, card, flat = plan.mode == TerrainMode.FLAT)
         val land = withContext(Dispatchers.IO) { TerrainPng.landCover(context) } ?: error("land cover")
         val rendered = CoreRepo.terrainRender(tripId, strings.toString(), packed, land.rgb, land.width, land.height)
         return withContext(Dispatchers.Default) {
             val n = ByteBuffer.wrap(rendered, 0, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).int
+            // The render's layout has no contract type yet (TerrainCardFacade.swift builds it as a dictionary): read as JSON.
             val layout = JSONObject(String(rendered, 4, n, Charsets.UTF_8))
             val w = layout.getInt("width"); val h = layout.getInt("height")
             val relief = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             relief.copyPixelsFromBuffer(ByteBuffer.wrap(rendered, 4 + n, w * h * 4))
-            TerrainCardArt.render(context, layout, relief, card.optJSONObject("mainRoad")).also { relief.recycle() }
+            TerrainCardArt.render(context, layout, relief, card.mainRoad).also { relief.recycle() }
         }
     }
 
     /** The card's words (iOS TerrainCardPipeline.content), from the core's share-card values. */
-    fun strings(context: Context, card: JSONObject, flat: Boolean): JSONObject {
+    fun strings(context: Context, card: ShareCardDisplay, flat: Boolean): JSONObject {
         val texts = CardTexts.make(context, card)
-        val title = card.getJSONArray("printTitle")
-        val chips = mutableListOf(Format.duration(card.getDouble("movingSeconds")))
-        if (card.has("placeCount") && !card.isNull("placeCount") && card.getInt("placeCount") >= 2) {
-            chips += "${NumberFormat.getIntegerInstance().format(card.getInt("placeCount"))} ${CardTexts.noun(context, card.getString("placeNoun"))}"
+        val title = card.printTitle
+        val chips = mutableListOf(Format.duration(card.movingSeconds))
+        card.placeCount?.takeIf { it >= 2 }?.let { count ->
+            chips += "${NumberFormat.getIntegerInstance().format(count)} ${CardTexts.noun(context, card.placeNoun.orEmpty())}"
         }
         if (flat) chips += context.getString(R.string.terrain_elevation_unavailable)
         return JSONObject().apply {
-            put("date", texts.longDate); put("from", title.optString(0)); put("to", title.optString(1))
+            put("date", texts.longDate); put("from", title.getOrElse(0) { "" }); put("to", title.getOrElse(1) { "" })
             put("number", texts.distanceValue); put("unit", texts.distanceUnit); put("chips", JSONArray(chips))
             put("summitKicker", context.getString(R.string.terrain_summit_kicker))
             texts.summitAltitude?.let { put("summitValue", it) }
-            card.optString("summitName").ifEmpty { null }?.let { put("summitName", it) }
+            card.summitName?.ifEmpty { null }?.let { put("summitName", it) }
         }
     }
 }
@@ -202,7 +205,7 @@ object TerrainCardArt {
     private fun typePaint(type: JSONObject) = CardFonts.paint(type.getString("family"), type.getInt("weight"),
         type.getDouble("size").toFloat(), type.getDouble("tracking").toFloat()).apply { color = color(type.getString("color")) }
 
-    fun render(context: Context, layout: JSONObject, relief: Bitmap, road: JSONObject?): Bitmap {
+    fun render(context: Context, layout: JSONObject, relief: Bitmap, road: MainRoad?): Bitmap {
         val t = layout.getJSONObject("tokens")
         val w = t.getDouble("exportWidth").toInt(); val h = t.getDouble("exportHeight").toInt()
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -294,7 +297,7 @@ object TerrainCardArt {
         }
     }
 
-    private fun type(context: Context, c: Canvas, text: JSONObject, t: JSONObject, road: JSONObject?) {
+    private fun type(context: Context, c: Canvas, text: JSONObject, t: JSONObject, road: MainRoad?) {
         val l = t.getJSONObject("layout"); val y = t.getJSONObject("type")
         val side = t.getDouble("side").toFloat()
         c.drawText(text.getString("kicker"), side, l.getDouble("kickerBaseline").toFloat(), typePaint(y.getJSONObject("kicker")))
@@ -314,9 +317,9 @@ object TerrainCardArt {
         val top = l.getDouble("chipTop").toFloat(); val h = l.getDouble("chipHeight").toFloat(); val gap = l.getDouble("chipGap").toFloat()
         if (road != null) {
             val size = l.getDouble("roadSignSize").toFloat()
-            RoadSignSpec.layout(context, road.getString("network"), road.getString("ref"), size)?.let { sign ->
+            RoadSignSpec.layout(context, road.network.raw(), road.ref, size)?.let { sign ->
                 RoadSignSpec.draw(context, c, sign, x, top, size)
-                x += RoadSignSpec.width(context, road.getString("network"), road.getString("ref"), size) + gap
+                x += RoadSignSpec.width(context, road.network.raw(), road.ref, size) + gap
             }
         }
         val chip = t.getJSONObject("chip"); val chipType = y.getJSONObject("chip")

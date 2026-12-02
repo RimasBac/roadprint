@@ -15,10 +15,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import com.rimasbac.roadprint.R
+import com.rimasbac.roadprint.core.contract.CardPoint
+import com.rimasbac.roadprint.core.contract.MapScene
+import com.rimasbac.roadprint.core.contract.PlanePoint
+import com.rimasbac.roadprint.core.contract.ShareCardDisplay
+import com.rimasbac.roadprint.core.contract.ShareCardElevationShape
+import com.rimasbac.roadprint.core.contract.ShareCardStyleID
 import com.rimasbac.roadprint.design.RoadSignSpec
 import com.rimasbac.roadprint.design.Tokens
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -84,18 +88,18 @@ object ShareCardArt {
     private fun Color.argb(alpha: Float = 1f) = copy(alpha = this.alpha * alpha).toArgb()
 
     /** Draws the card at 360 × 640 on `canvas` (already scaled to the output). A `motion` other than STILL is a video frame. */
-    fun draw(context: Context, canvas: Canvas, card: JSONObject, texts: CardTexts, motion: CardMotion = CardMotion.STILL) {
+    fun draw(context: Context, canvas: Canvas, card: ShareCardDisplay, texts: CardTexts, motion: CardMotion = CardMotion.STILL) {
         canvas.save()
         canvas.clipRect(0f, 0f, WIDTH, HEIGHT)
-        when (card.getString("style")) {
-            "roadAtlas" -> roadAtlas(context, canvas, card, texts, motion)
+        when (card.style) {
+            ShareCardStyleID.ROAD_ATLAS -> roadAtlas(context, canvas, card, texts, motion)
             else -> nightHighway(context, canvas, card, texts, motion)
         }
         canvas.restore()
     }
 
     /** The 1080 × 1920 picture. */
-    fun export(context: Context, card: JSONObject, texts: CardTexts): Bitmap = render { draw(context, it, card, texts) }
+    fun export(context: Context, card: ShareCardDisplay, texts: CardTexts): Bitmap = render { draw(context, it, card, texts) }
 
     /** A 1080 × 1920 bitmap with `draw` working in card points. */
     fun render(draw: (Canvas) -> Unit): Bitmap {
@@ -108,16 +112,16 @@ object ShareCardArt {
 
     // MARK: Night Highway
 
-    private fun nightHighway(context: Context, c: Canvas, card: JSONObject, t: CardTexts, motion: CardMotion) {
+    private fun nightHighway(context: Context, c: Canvas, card: ShareCardDisplay, t: CardTexts, motion: CardMotion) {
         val progress = motion.progress
-        val shift = card.getDouble("shift").toFloat()
-        val mapHeight = card.getDouble("mapHeight").toFloat()
+        val shift = card.shift.toFloat()
+        val mapHeight = card.mapHeight.toFloat()
         c.drawColor(Tokens.Night.background.toArgb())
-        card.optJSONObject("scene")?.let { scene ->
+        card.scene?.let { scene ->
             c.save()
             c.clipRect(0f, 0f, WIDTH, mapHeight)
             base(c, scene, dark = true)
-            val recorded = routes(scene, "recorded")
+            val recorded = routes(scene, MapScene.Route.Kind.RECORDED)
             if (progress >= 1f) gaps(c, scene, Tokens.Night.textSecondary)
             val drawn = trimmed(recorded, progress)
             if (drawn.first.isNotEmpty()) {
@@ -185,7 +189,7 @@ object ShareCardArt {
             x += w + 5.3f
         }
 
-        card.optJSONObject("elevation")?.let { elevation ->
+        card.elevation?.let { elevation ->
             // The strip 1370–1490 px; its amber carries on, fading, to the bottom edge.
             val w = (WIDTH - 2 * MARGIN) * progress.coerceIn(0f, 1f)
             c.drawRect(MARGIN, 496.67f, MARGIN + w, HEIGHT, Paint().apply {
@@ -201,11 +205,11 @@ object ShareCardArt {
 
     // MARK: Road Atlas
 
-    private fun roadAtlas(context: Context, c: Canvas, card: JSONObject, t: CardTexts, motion: CardMotion) {
+    private fun roadAtlas(context: Context, c: Canvas, card: ShareCardDisplay, t: CardTexts, motion: CardMotion) {
         val progress = motion.progress
-        val shift = card.getDouble("shift").toFloat()
-        val mapTop = card.getDouble("mapTop").toFloat()
-        val mapHeight = card.getDouble("mapHeight").toFloat()
+        val shift = card.shift.toFloat()
+        val mapTop = card.mapTop.toFloat()
+        val mapHeight = card.mapHeight.toFloat()
         c.drawColor(Tokens.Day.background.toArgb())
         // The header below the top 220 px: title at 300 px, date at 356 px, sign from 226 px.
         val title = textPaint(barlow(context), 30f, Tokens.Day.text)
@@ -219,12 +223,12 @@ object ShareCardArt {
                 RoadSignSpec.draw(context, c, layout, WIDTH - MARGIN - w, 75.33f, 40f)
             }
         }
-        card.optJSONObject("scene")?.let { scene ->
+        card.scene?.let { scene ->
             c.save()
             c.translate(0f, mapTop)
             c.clipRect(0f, 0f, WIDTH, mapHeight)
             base(c, scene, dark = false)
-            val recorded = routes(scene, "recorded")
+            val recorded = routes(scene, MapScene.Route.Kind.RECORDED)
             if (progress >= 1f) gaps(c, scene, Tokens.Day.textSecondary)
             val drawn = trimmed(recorded, progress)
             val edge = stroke(3.33f + 0.67f, Tokens.Day.routeEdge.argb())
@@ -254,7 +258,7 @@ object ShareCardArt {
             fit(label, labelText, column, 0.6f)
             c.drawText(labelText, MARGIN + i * column, 450.67f + shift, label)
         }
-        card.optJSONObject("elevation")?.let { elevation ->
+        card.elevation?.let { elevation ->
             c.save()
             c.translate(MARGIN, 464f)
             strip(c, elevation, WIDTH - 2 * MARGIN, 36.67f, Tokens.Day.route, 0.4f, 0f, null, progress)
@@ -279,44 +283,39 @@ object ShareCardArt {
         return centreY - (fm.ascent + fm.descent) / 2
     }
 
-    private fun points(a: JSONArray): List<FloatArray> = (0 until a.length()).map {
-        val o = a.getJSONObject(it)
-        floatArrayOf(o.getDouble("x").toFloat(), o.getDouble("y").toFloat())
-    }
+    private fun points(a: List<PlanePoint>): List<FloatArray> = a.map { floatArrayOf(it.x.toFloat(), it.y.toFloat()) }
+
+    private fun cardPoints(a: List<CardPoint>): List<FloatArray> = a.map { floatArrayOf(it.x.toFloat(), it.y.toFloat()) }
 
     private fun path(points: List<FloatArray>, close: Boolean = false, into: Path = Path()) = into.apply {
         points.forEachIndexed { i, p -> if (i == 0) moveTo(p[0], p[1]) else lineTo(p[0], p[1]) }
         if (close) close()
     }
 
-    private fun routes(scene: JSONObject, kind: String): List<List<FloatArray>> {
-        val r = scene.optJSONArray("routes") ?: return emptyList()
-        return (0 until r.length()).map { r.getJSONObject(it) }.filter { it.getString("kind") == kind }.map { points(it.getJSONArray("points")) }
-    }
+    private fun routes(scene: MapScene, kind: MapScene.Route.Kind): List<List<FloatArray>> =
+        scene.routes.filter { it.kind == kind }.map { points(it.points) }
 
     /** The land, region and country borders (iOS MapSceneRenderer limited to those layers, at ×3). */
-    internal fun base(c: Canvas, scene: JSONObject, dark: Boolean, regionBorders: Boolean = true) {
+    internal fun base(c: Canvas, scene: MapScene, dark: Boolean, regionBorders: Boolean = true) {
         val land = if (dark) Tokens.Night.land else Tokens.Day.land
         val border = if (dark) Tokens.Night.border else Tokens.Day.border
-        val outlines = scene.optJSONArray("outlines") ?: return
-        val shapes = (0 until outlines.length()).map { outlines.getJSONObject(it) }.map { o ->
-            val rings = o.getJSONArray("rings")
-            o.getString("kind") to Path().apply {
+        val shapes = scene.outlines.map { o ->
+            o.kind to Path().apply {
                 fillType = Path.FillType.EVEN_ODD
-                for (i in 0 until rings.length()) path(points(rings.getJSONArray(i)), close = true, into = this)
+                o.rings.forEach { path(points(it), close = true, into = this) }
             }
         }
         val landPaint = fill(land.argb())
         shapes.forEach { c.drawPath(it.second, landPaint) }
         val region = stroke(1f / EXPORT_SCALE, border.argb(), round = false)
         val country = stroke(Tokens.Stroke.countryBorder, border.argb(), round = false)
-        if (regionBorders) shapes.filter { it.first == "region" }.forEach { c.drawPath(it.second, region) }
-        shapes.filter { it.first == "country" }.forEach { c.drawPath(it.second, country) }
+        if (regionBorders) shapes.filter { it.first == MapScene.Outline.Kind.REGION }.forEach { c.drawPath(it.second, region) }
+        shapes.filter { it.first == MapScene.Outline.Kind.COUNTRY }.forEach { c.drawPath(it.second, country) }
     }
 
-    private fun gaps(c: Canvas, scene: JSONObject, color: Color) {
+    private fun gaps(c: Canvas, scene: MapScene, color: Color) {
         val paint = stroke(Tokens.Stroke.gap, color.argb()).apply { pathEffect = DashPathEffect(floatArrayOf(0.01f, Tokens.Size.gapDotSpacing), 0f) }
-        routes(scene, "gap").forEach { c.drawPath(path(it), paint) }
+        routes(scene, MapScene.Route.Kind.GAP).forEach { c.drawPath(path(it), paint) }
     }
 
     private fun length(points: List<FloatArray>) =
@@ -347,12 +346,12 @@ object ShareCardArt {
     }
 
     /** Start and end rings, the highest point, the start and end names, the summit label and region codes. */
-    private fun marks(context: Context, c: Canvas, scene: JSONObject, recorded: List<List<FloatArray>>, card: JSONObject,
+    private fun marks(context: Context, c: Canvas, scene: MapScene, recorded: List<List<FloatArray>>, card: ShareCardDisplay,
                       t: CardTexts, ink: Ink, motion: CardMotion) {
-        val sceneWidth = scene.getDouble("width").toFloat()
-        val start = scene.optJSONObject("startArea")
-        val end = scene.optJSONObject("endArea")
-        fun centre(a: JSONObject) = a.getJSONObject("center").let { floatArrayOf(it.getDouble("x").toFloat(), it.getDouble("y").toFloat()) }
+        val sceneWidth = scene.width.toFloat()
+        val start = scene.startArea
+        val end = scene.endArea
+        fun centre(a: MapScene.Area) = floatArrayOf(a.center.x.toFloat(), a.center.y.toFloat())
         val oneArea = start != null && end != null && centre(start).contentEquals(centre(end)) || (start == null && end == null)
         // In the video the highest point and the end fade in over a quarter of a second as the route reaches
         // them (core CardVideoPlan); a picture has everything drawn.
@@ -366,11 +365,11 @@ object ShareCardArt {
             c.drawCircle(cx, cy, 2f, fill(ink.route.argb(alpha)))
         }
 
-        val summit = scene.optJSONObject("summit")
+        val summit = scene.summit
         val summitAlpha = if (summit != null) motion.summit else 0f
         if (summit != null && summitAlpha > 0f) {
-            val p = summit.getJSONObject("position")
-            val x = p.getDouble("x").toFloat(); val y = p.getDouble("y").toFloat()
+            val p = summit.position
+            val x = p.x.toFloat(); val y = p.y.toFloat()
             val grow = 0.6f + 0.4f * summitAlpha
             val w = 8.67f * grow; val h = 7.33f * grow
             c.drawPath(Path().apply { moveTo(x, y - h / 2); lineTo(x + w / 2, y + h / 2); lineTo(x - w / 2, y + h / 2); close() },
@@ -379,7 +378,7 @@ object ShareCardArt {
 
         val taken = ArrayList<RectF>()
         val routePoints = recorded.flatten()
-        fun areaLabel(area: JSONObject?, text: String?, alpha: Float) {
+        fun areaLabel(area: MapScene.Area?, text: String?, alpha: Float) {
             if (area == null || text.isNullOrEmpty() || alpha <= 0f) return
             val paint = textPaint(inter(context, 600), 7.33f, ink.text, tracking = 0.83f, alpha = ink.areaOpacity * alpha)
             val label = text.uppercase()
@@ -399,11 +398,11 @@ object ShareCardArt {
         areaLabel(start, t.startLabel, 1f)
         if (!oneArea) areaLabel(end, t.endLabel, endAlpha)
 
-        val box = summit?.optJSONObject("labelBounds")
+        val box = summit?.labelBounds
         if (summit != null && box != null && summitAlpha > 0f) {
-            val bx = box.getDouble("x").toFloat(); val by = box.getDouble("y").toFloat()
-            val bw = box.getDouble("width").toFloat(); val bh = box.getDouble("height").toFloat()
-            val right = bx > summit.getJSONObject("position").getDouble("x")
+            val bx = box.x.toFloat(); val by = box.y.toFloat()
+            val bw = box.width.toFloat(); val bh = box.height.toFloat()
+            val right = bx > summit.position.x
             fun line(text: String, paint: Paint, baseline: Float) {
                 val x = if (right) bx else bx + bw - paint.measureText(text)
                 c.drawText(text, x, baseline, paint)
@@ -413,51 +412,48 @@ object ShareCardArt {
             taken += RectF(bx, by, bx + bw, by + bh)
         }
 
-        val crossed = card.optJSONArray("crossedCodes")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet()
-        val labels = scene.optJSONArray("regionLabels") ?: JSONArray()
-        for (i in 0 until labels.length()) {
-            val l = labels.getJSONObject(i)
-            val b = l.getJSONObject("bounds")
-            val r = RectF(b.getDouble("x").toFloat(), b.getDouble("y").toFloat(),
-                (b.getDouble("x") + b.getDouble("width")).toFloat(), (b.getDouble("y") + b.getDouble("height")).toFloat())
+        val crossed = card.crossedCodes.toSet()
+        for (l in scene.regionLabels) {
+            val b = l.bounds
+            val r = RectF(b.x.toFloat(), b.y.toFloat(), (b.x + b.width).toFloat(), (b.y + b.height).toFloat())
             val padded = RectF(r).apply { inset(-6f, -6f) }
             if (taken.any { RectF.intersects(it, padded) }) continue
-            val isCrossed = l.optString("placeCode").let { it.isNotEmpty() && it in crossed }
+            val isCrossed = l.placeCode.let { !it.isNullOrEmpty() && it in crossed }
             val paint = textPaint(inter(context, 600), 12.67f, ink.secondary, tracking = 3f,
                 alpha = if (isCrossed) ink.crossedOpacity else ink.otherOpacity).apply { textAlign = Paint.Align.CENTER }
-            c.drawText(l.getString("text").uppercase(), r.centerX(), centredBaseline(paint, r.centerY()), paint)
+            c.drawText(l.text.uppercase(), r.centerX(), centredBaseline(paint, r.centerY()), paint)
         }
     }
 
     /** The elevation line over a fill fading from `fillTop` at the line to `fillBottom` at the bottom edge. */
-    private fun strip(c: Canvas, elevation: JSONObject, w: Float, h: Float, line: Color, fillTop: Float, fillBottom: Float,
+    private fun strip(c: Canvas, elevation: ShareCardElevationShape, w: Float, h: Float, line: Color, fillTop: Float, fillBottom: Float,
                       dot: Color?, progress: Float, lineWidth: Float = 1.5f, topInset: Float = 4f) {
         if (progress <= 0f) return
         val finished = progress >= 1f
         fun at(p: FloatArray) = floatArrayOf(p[0] * w, topInset + (1 - p[1]) * (h - topInset - lineWidth))
         c.save()
         if (!finished) c.clipRect(0f, 0f, w * progress, h)
-        val series = elevation.getJSONArray("series")
+        val series = elevation.series.map(::cardPoints)
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(0f, topInset, 0f, h, line.argb(fillTop), line.argb(fillBottom), Shader.TileMode.CLAMP)
         }
         val linePaint = stroke(lineWidth, line.argb())
-        for (s in 0 until series.length()) {
-            val pts = points(series.getJSONArray(s)).map(::at)
+        for (s in series) {
+            val pts = s.map(::at)
             if (pts.size < 2) continue
             val linePath = path(pts)
             val area = Path(linePath).apply { lineTo(pts.last()[0], h); lineTo(pts[0][0], h); close() }
             c.drawPath(area, fillPaint)
             c.drawPath(linePath, linePaint)
         }
-        val summit = elevation.getJSONObject("summit").let { floatArrayOf(it.getDouble("x").toFloat(), it.getDouble("y").toFloat()) }
+        val summit = floatArrayOf(elevation.summit.x.toFloat(), elevation.summit.y.toFloat())
         if (dot != null && (finished || summit[0] <= progress)) {
             val p = at(summit)
             c.drawCircle(p[0], p[1], 2.5f, fill(dot.argb()))
         }
         // While drawing: a dot at the front, level with the route's headlight (inside the clip, as iOS).
         if (!finished) {
-            val front = (0 until series.length()).firstNotNullOfOrNull { value(points(series.getJSONArray(it)), progress) }
+            val front = series.firstNotNullOfOrNull { value(it, progress) }
             if (front != null) {
                 val p = at(front)
                 c.drawCircle(p[0], p[1], 2.5f, fill(line.argb()))

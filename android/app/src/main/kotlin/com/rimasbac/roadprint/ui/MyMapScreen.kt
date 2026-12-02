@@ -63,6 +63,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
+import com.rimasbac.roadprint.core.contract.HeatMapFilter
+import com.rimasbac.roadprint.core.contract.HeatScene
+import com.rimasbac.roadprint.core.contract.HeatWorldArea
+import com.rimasbac.roadprint.core.contract.MapScene
+import com.rimasbac.roadprint.core.contract.MyMapDisplay
+import com.rimasbac.roadprint.core.contract.PlanePoint
+import com.rimasbac.roadprint.core.contract.raw
 import com.rimasbac.roadprint.design.LocalPalette
 import com.rimasbac.roadprint.design.Palette
 import com.rimasbac.roadprint.design.RPCard
@@ -75,7 +82,6 @@ import com.rimasbac.roadprint.design.TokenText
 import com.rimasbac.roadprint.design.Tokens
 import com.rimasbac.roadprint.pro.Pro
 import com.rimasbac.roadprint.share.MyMapShareSheet
-import org.json.JSONArray
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.time.Instant
@@ -111,7 +117,7 @@ fun MyMapScreen() {
     val pro by Pro.isPro.collectAsState()
     val changed by CoreRepo.tripsChanged.collectAsState()
     var filter by remember(pro) { mutableStateOf(MapFilter(period = if (pro) "allTime" else "last30Days")) }
-    var display by remember { mutableStateOf<JSONObject?>(null) }
+    var display by remember { mutableStateOf<MyMapDisplay?>(null) }
     var unit by remember { mutableStateOf("km") }
     var paywall by remember { mutableStateOf(false) }
     var share by remember { mutableStateOf(false) }
@@ -128,10 +134,10 @@ fun MyMapScreen() {
         ) {
             val d = display
             Header(d, onShare = { share = true })
-            when (d?.getString("state")) {
+            when (d?.state) {
                 null -> {}
-                "empty" -> TokenText(stringResource(R.string.map_empty), Tokens.Type.body, p.textSecondary)
-                "outsideWindow" -> Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
+                MyMapDisplay.State.EMPTY -> TokenText(stringResource(R.string.map_empty), Tokens.Type.body, p.textSecondary)
+                MyMapDisplay.State.OUTSIDE_WINDOW -> Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
                     TokenText(stringResource(R.string.map_outside_window), Tokens.Type.body, p.textSecondary)
                     SecondaryButton(stringResource(R.string.see_pro)) { paywall = true }
                 }
@@ -144,14 +150,14 @@ fun MyMapScreen() {
 }
 
 @Composable
-private fun Header(d: JSONObject?, onShare: () -> Unit) {
+private fun Header(d: MyMapDisplay?, onShare: () -> Unit) {
     val p = LocalPalette.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
             TokenText(stringResource(R.string.my_map), Tokens.Type.screenTitle)
             TokenText(subtitle(d), Tokens.Type.subtitle, p.textSecondary)
         }
-        if (part(128) && d?.optBoolean("canShare") == true && d.getString("state") == "map") {
+        if (part(128) && d?.canShare == true && d.state == MyMapDisplay.State.MAP) {
             val label = stringResource(R.string.share_my_map)
             Box(Modifier.size(Tokens.Size.minTouch.dp).background(p.card, CircleShape).border(1.dp, p.border, CircleShape)
                 .clickable(onClick = onShare).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
@@ -175,57 +181,56 @@ private fun ShareIcon(color: Color) {
 }
 
 @Composable
-private fun subtitle(d: JSONObject?): String {
+private fun subtitle(d: MyMapDisplay?): String {
     if (d == null) return ""
-    return when (d.getString("subtitleKind")) {
-        "filters" -> {
-            val parts = strings(d.getJSONArray("subtitleParts")).toMutableList()
-            if (d.optBoolean("appendLast30")) parts += stringResource(R.string.last_30_days)
+    return when (d.subtitleKind) {
+        MyMapDisplay.SubtitleKind.FILTERS -> {
+            val parts = d.subtitleParts.toMutableList()
+            if (d.appendLast30) parts += stringResource(R.string.last_30_days)
             parts.joinToString(" · ")
         }
-        "last30" -> stringResource(R.string.map_subtitle_last30)
-        "since" -> if (d.has("since") && !d.isNull("since")) stringResource(R.string.map_subtitle_since,
+        MyMapDisplay.SubtitleKind.LAST_30 -> stringResource(R.string.map_subtitle_last30)
+        MyMapDisplay.SubtitleKind.SINCE -> d.since?.let { since -> stringResource(R.string.map_subtitle_since,
             DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "MMMyyyy"))
-                .format(Instant.ofEpochMilli(d.getLong("since")).atZone(ZoneId.systemDefault()))) else ""
-        else -> stringResource(R.string.map_subtitle_empty)
+                .format(Instant.ofEpochMilli(since).atZone(ZoneId.systemDefault()))) } ?: ""
+        MyMapDisplay.SubtitleKind.EVERY_ROAD -> stringResource(R.string.map_subtitle_empty)
     }
 }
 
-private fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }
-
 @Composable
-private fun MapContent(d: JSONObject, filter: MapFilter, pro: Boolean, unit: String, onFilter: (MapFilter) -> Unit, onPaywall: () -> Unit,
+private fun MapContent(d: MyMapDisplay, filter: MapFilter, pro: Boolean, unit: String, onFilter: (MapFilter) -> Unit, onPaywall: () -> Unit,
                        onShare: () -> Unit) {
     val context = LocalContext.current
     val p = LocalPalette.current
-    val applied = d.getJSONObject("filter")
-    val period = applied.getString("period")
-    val areas = strings(d.getJSONArray("areas"))
-    val shownArea = d.optString("shownArea").ifEmpty { null }
+    val applied = d.filter
+    val period = applied.period
+    val areas = d.areas
+    val shownArea = d.shownArea
     if (part(1) && areas.size > 1 && shownArea != null) {
         Segmented(areas.map { areaName(it) }, areas.indexOf(shownArea), label = stringResource(R.string.picker_area)) { i ->
             // Places and roads belong to one part of the world.
-            onFilter(filter.copy(area = areas[i], placeCode = null, road = null))
+            onFilter(filter.copy(area = areas[i].raw(), placeCode = null, road = null))
         }
     }
-    if (part(1)) Segmented(listOf(stringResource(R.string.last_30_days), stringResource(R.string.all_time)), if (period == "allTime") 1 else 0,
+    if (part(1)) Segmented(listOf(stringResource(R.string.last_30_days), stringResource(R.string.all_time)),
+        if (period == HeatMapFilter.Period.ALL_TIME) 1 else 0,
         label = stringResource(R.string.picker_period),
         locked = if (pro) null else 1) { i ->
         if (i == 1 && !pro) onPaywall() else onFilter(filter.copy(period = if (i == 1) "allTime" else "last30Days"))
     }
     if (part(2)) Chips(d, applied, filter, pro, onFilter, onPaywall)
-    if (d.getString("state") == "noMatch") {
+    if (d.state == MyMapDisplay.State.NO_MATCH) {
         Column(Modifier.padding(vertical = Tokens.Space.xl.dp), verticalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
             TokenText(stringResource(R.string.no_trips_match), Tokens.Type.body, p.textSecondary)
-            if (d.optBoolean("isNarrowed")) SecondaryButton(stringResource(R.string.clear_filters)) {
+            if (d.isNarrowed) SecondaryButton(stringResource(R.string.clear_filters)) {
                 onFilter(filter.copy(year = null, placeCode = null, road = null))
             }
         }
         return
     }
     // The map runs edge to edge.
-    val aspect = d.getDouble("aspect").toFloat()
-    val heat = d.optJSONObject("heat")
+    val aspect = d.aspect.toFloat()
+    val heat = d.heat
     if (part(4)) BoxWithConstraints(Modifier.fillMaxWidth()) {
         Box(Modifier.requiredWidth(maxWidth + 40.dp).aspectRatio(aspect).background(p.background), contentAlignment = Alignment.Center) {
             if (heat == null) {
@@ -235,20 +240,20 @@ private fun MapContent(d: JSONObject, filter: MapFilter, pro: Boolean, unit: Str
             }
         }
     }
-    if (part(8)) Legend(d.getInt("legendMax"))
+    if (part(8)) Legend(d.legendMax)
     if (part(16)) Stats(d, unit)
     if (part(32)) TopRoads(d, filter, pro, unit, onFilter, onPaywall)
     if (part(64)) com.rimasbac.roadprint.design.PrimaryButton(stringResource(R.string.share_my_map), Modifier.padding(top = Tokens.Space.s.dp)) { onShare() }
 }
 
 @Composable
-private fun areaName(raw: String) = stringResource(when (raw) {
-    "northAmerica" -> R.string.area_north_america
-    "southAmerica" -> R.string.area_south_america
-    "europe" -> R.string.area_europe
-    "africa" -> R.string.area_africa
-    "asia" -> R.string.area_asia
-    else -> R.string.area_oceania
+private fun areaName(area: HeatWorldArea) = stringResource(when (area) {
+    HeatWorldArea.NORTH_AMERICA -> R.string.area_north_america
+    HeatWorldArea.SOUTH_AMERICA -> R.string.area_south_america
+    HeatWorldArea.EUROPE -> R.string.area_europe
+    HeatWorldArea.AFRICA -> R.string.area_africa
+    HeatWorldArea.ASIA -> R.string.area_asia
+    HeatWorldArea.OCEANIA -> R.string.area_oceania
 })
 
 /** An iOS-style segmented picker; a locked segment carries a padlock. */
@@ -289,15 +294,15 @@ private fun ChevronDown(color: Color) {
 
 /** Year, place and road chips: a menu for Pro, the paywall for free drivers. */
 @Composable
-private fun Chips(d: JSONObject, applied: JSONObject, filter: MapFilter, pro: Boolean, onFilter: (MapFilter) -> Unit, onPaywall: () -> Unit) {
-    val places = d.getJSONArray("places").let { a -> (0 until a.length()).map { a.getJSONObject(it).let { o -> o.getString("code") to o.getString("name") } } }
-    val roads = strings(d.getJSONArray("roads"))
-    val years = d.getJSONArray("years").let { a -> (0 until a.length()).map { a.getInt(it) } }
-    val year = if (applied.has("year")) applied.getInt("year") else null
-    val placeCode = applied.optString("placeCode").ifEmpty { null }
-    val road = applied.optString("road").ifEmpty { null }
+private fun Chips(d: MyMapDisplay, applied: HeatMapFilter, filter: MapFilter, pro: Boolean, onFilter: (MapFilter) -> Unit, onPaywall: () -> Unit) {
+    val places = d.places.map { it.code to it.name }
+    val roads = d.roads
+    val years = d.years
+    val year = applied.year
+    val placeCode = applied.placeCode?.ifEmpty { null }
+    val road = applied.road?.ifEmpty { null }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
-        if (d.optBoolean("showYearChip")) {
+        if (d.showYearChip) {
             Chip(year?.toString() ?: stringResource(R.string.all_years), year != null, pro, onPaywall, stringResource(R.string.picker_year),
                 listOf<Pair<String, () -> Unit>>(stringResource(R.string.all_years) to { onFilter(filter.copy(year = null)) }) +
                     years.map { y -> y.toString() to { onFilter(filter.copy(year = y)) } })
@@ -363,14 +368,14 @@ fun compactDistance(value: Double): String {
 }
 
 @Composable
-private fun Stats(d: JSONObject, unit: String) {
+private fun Stats(d: MyMapDisplay, unit: String) {
     val context = LocalContext.current
-    val tripCount = d.getInt("tripCount")
-    val maxCount = d.optInt("maxCount")
+    val tripCount = d.tripCount
+    val maxCount = d.maxCount
     Row(Modifier.fillMaxWidth().padding(top = Tokens.Space.s.dp), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
-        Stat(compactDistance(d.getDouble("distance")), stringResource(if (unit == "mi") R.string.miles else R.string.unit_km))
-        if (d.has("placeCount") && !d.isNull("placeCount")) {
-            Stat(NumberFormat.getIntegerInstance().format(d.getInt("placeCount")), placeNoun(context, d.getString("placeNoun")))
+        Stat(compactDistance(d.distance), stringResource(if (unit == "mi") R.string.miles else R.string.unit_km))
+        d.placeCount?.let { count ->
+            Stat(NumberFormat.getIntegerInstance().format(count), placeNoun(context, d.placeNoun.orEmpty()))
         }
         Stat(NumberFormat.getIntegerInstance().format(tripCount), stringResource(if (tripCount == 1) R.string.trip_word else R.string.trips_word))
         if (maxCount > 1) Stat("${NumberFormat.getIntegerInstance().format(maxCount)}×", stringResource(R.string.top_road))
@@ -399,30 +404,30 @@ private fun androidx.compose.foundation.layout.RowScope.Stat(value: String, labe
 
 /** Mockup 3's top lanes: a tap filters the map to that road (Pro); another tap clears it. */
 @Composable
-private fun TopRoads(d: JSONObject, filter: MapFilter, pro: Boolean, unit: String, onFilter: (MapFilter) -> Unit, onPaywall: () -> Unit) {
+private fun TopRoads(d: MyMapDisplay, filter: MapFilter, pro: Boolean, unit: String, onFilter: (MapFilter) -> Unit, onPaywall: () -> Unit) {
     val p = LocalPalette.current
-    val top = d.getJSONArray("topRoads").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+    val top = d.topRoads
     if (top.isEmpty()) return
-    val chosenRoad = d.getJSONObject("filter").optString("road").ifEmpty { null }
+    val chosenRoad = d.filter.road?.ifEmpty { null }
     val unitWord = stringResource(if (unit == "mi") R.string.miles else R.string.unit_km)
     Column(Modifier.padding(top = Tokens.Space.m.dp), verticalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
         SectionTitle(stringResource(R.string.top_roads))
         RPCard(padding = 0.dp) {
             top.forEachIndexed { i, row ->
                 if (i > 0) RowDivider()
-                val name = row.getString("name")
+                val name = row.name
                 val chosen = chosenRoad == name
-                val road = row.getJSONObject("road")
+                val road = row.road
                 Row(Modifier.fillMaxWidth().background(if (chosen) p.accentText.copy(alpha = 0.08f) else Color.Transparent)
                     .clickable { if (pro) onFilter(filter.copy(road = if (chosen) null else name)) else onPaywall() }
                     .padding(horizontal = Tokens.Space.l.dp, vertical = Tokens.Space.m.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp)) {
-                    Box(Modifier.width(44.dp)) { RoadSign(road.getString("network"), road.getString("ref"), name, 32.dp) }
+                    Box(Modifier.width(44.dp)) { RoadSign(road.network.raw(), road.ref, name, 32.dp) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         TokenText(name, Tokens.Type.body.copy(weight = 600))
-                        TokenText("${compactDistance(row.getDouble("distance"))} $unitWord", Tokens.Type.statLabel, p.textSecondary)
+                        TokenText("${compactDistance(row.distance)} $unitWord", Tokens.Type.statLabel, p.textSecondary)
                     }
-                    ShrinkText("${NumberFormat.getIntegerInstance().format(row.getInt("trips"))}×", Tokens.Type.statNumber,
+                    ShrinkText("${NumberFormat.getIntegerInstance().format(row.trips)}×", Tokens.Type.statNumber,
                         if (chosen) p.accentText else p.text, minScale = 0.6f)
                 }
             }
@@ -443,14 +448,17 @@ fun ProUnavailable(onDismiss: () -> Unit) {
 
 /** The heat map: the base map with its labels, then the heat lines (iOS HeatMapView + HeatMapArt). */
 @Composable
-fun HeatMapCanvas(heat: JSONObject, modifier: Modifier, description: String) {
+fun HeatMapCanvas(heat: HeatScene, modifier: Modifier, description: String) {
     val p = LocalPalette.current
-    val map = heat.getJSONObject("map")
-    val regions = map.optJSONArray("outlines")?.let { o -> (0 until o.length()).count { o.getJSONObject(it).getString("kind") == "region" } } ?: 0
+    val map = heat.map
+    val regions = map.outlines.count { it.kind == MapScene.Outline.Kind.REGION }
     // More region outlines than this would turn the map into a net (Europe's counties).
-    val layers = buildSet { add("landFill"); add("countryBorders"); add("labels"); if (regions <= 300) add("regionBorders") }
+    val layers = buildSet {
+        add(MapScene.Layer.LAND_FILL); add(MapScene.Layer.COUNTRY_BORDERS); add(MapScene.Layer.LABELS)
+        if (regions <= 300) add(MapScene.Layer.REGION_BORDERS)
+    }
     MapCanvas(map, modifier, description = description, layers = layers, overlay = { k ->
-        drawIntoCanvas { HeatArt.draw(it.nativeCanvas, heat.getJSONArray("lines"), HeatArt.palette(p), glow = p.routeGlow, k = k) }
+        drawIntoCanvas { HeatArt.draw(it.nativeCanvas, heat, HeatArt.palette(p), glow = p.routeGlow, k = k) }
     })
 }
 
@@ -471,24 +479,23 @@ object HeatArt {
     fun width(heat: Double): Float = 1.5f + 2.3f * heat.coerceIn(0.0, 1.0).toFloat()
 
     /** A line through the points with its corners rounded off. */
-    private fun smooth(points: JSONArray, k: Float, into: Path) {
-        val n = points.length()
+    private fun smooth(points: List<PlanePoint>, k: Float, into: Path) {
+        val n = points.size
         if (n == 0) return
-        fun x(i: Int) = points.getJSONObject(i).getDouble("x").toFloat() * k
-        fun y(i: Int) = points.getJSONObject(i).getDouble("y").toFloat() * k
+        fun x(i: Int) = points[i].x.toFloat() * k
+        fun y(i: Int) = points[i].y.toFloat() * k
         into.moveTo(x(0), y(0))
         for (i in 1 until n - 1) into.quadraticTo(x(i), y(i), (x(i) + x(i + 1)) / 2, (y(i) + y(i + 1)) / 2)
         into.lineTo(x(n - 1), y(n - 1))
     }
 
     /** Cold roads first and hot ones on top; at night a soft light and a tighter one, and pale cores. */
-    fun draw(c: android.graphics.Canvas, lines: JSONArray, palette: List<Color>, glow: Boolean, k: Float, softHalo: Float = 7f) {
+    fun draw(c: android.graphics.Canvas, heat: HeatScene, palette: List<Color>, glow: Boolean, k: Float, softHalo: Float = 7f) {
         val paths = List(LEVELS) { Path() }
         val used = BooleanArray(LEVELS)
-        for (i in 0 until lines.length()) {
-            val line = lines.getJSONObject(i)
-            val level = minOf(LEVELS - 1, maxOf(0, Math.round(line.getDouble("heat") * (LEVELS - 1)).toInt()))
-            smooth(line.getJSONArray("points"), k, paths[level])
+        for (line in heat.lines) {
+            val level = minOf(LEVELS - 1, maxOf(0, Math.round(line.heat * (LEVELS - 1)).toInt()))
+            smooth(line.points, k, paths[level])
             used[level] = true
         }
         val levels = (0 until LEVELS).filter { used[it] }
