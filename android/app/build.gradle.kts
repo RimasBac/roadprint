@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -13,18 +15,40 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.rimasbac.roadprint"
+        // The Play Console app (board, 2026-12-02). It can never change after the first upload. The Kotlin
+        // package (namespace) stays com.rimasbac.roadprint.
+        applicationId = "com.roadprint.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI passes a rising number (ROADPRINT_VERSION_CODE, the run number); Play rejects a code it has seen.
+        versionCode = (System.getenv("ROADPRINT_VERSION_CODE") ?: "1").toInt()
+        // The iOS marketing version (project.yml MARKETING_VERSION).
+        versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    // The upload key (Play App Signing re-signs for the store). Only from the environment: CI decodes the
+    // board's GitHub secrets into a file; it is never in the repo (AGENTS.md §8, docs/android/PLAY_RELEASE.md).
+    val uploadKeystore = System.getenv("ANDROID_UPLOAD_KEYSTORE")?.let(::File)?.takeIf { it.isFile }
+    signingConfigs {
+        if (uploadKeystore != null) create("upload") {
+            storeFile = uploadKeystore
+            storePassword = System.getenv("ANDROID_UPLOAD_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
+            keyPassword = System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         debug {
             // Never mistaken for the product: its own ID and the label "RoadPrint (dev)".
             applicationIdSuffix = ".debug"
+        }
+        release {
+            // No shrinking yet: JNI, reflection-free serialization and AndroidSVG would need keep rules, and the
+            // app's own code is small next to the Swift libraries. Revisit before production.
+            isMinifyEnabled = false
+            if (uploadKeystore != null) signingConfig = signingConfigs.getByName("upload")
         }
     }
 

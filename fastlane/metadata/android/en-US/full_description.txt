@@ -1,0 +1,18 @@
+Turn the miles you drive into maps worth keeping. RoadPrint is a trip log for truckers, long-haul drivers, and anyone who spends time on the road. Recording and storing trips is free and unlimited.
+
+See each drive take shape. Your trip summary shows the route, distance, moving time, and elevation profile when elevation is available. See the places you crossed and follow your career distance toward a million miles.
+
+Make a card for the road you just drove. Choose the glowing Night Highway style, the paper-map look of Road Atlas, or Print, a transparent overlay for your own photo, and share it as a picture.
+
+Open My map to see your last 30 days of drives together. Roads you drive more often glow brighter.
+
+Your trip log lives on your phone. Export all trips as GPX and JSON whenever you want a copy, and import them on another phone. No RoadPrint account is required, and there are no ads.
+
+Tap Start Trip before you roll and End Trip after you park. Recording continues while your screen is locked, with a notification showing that a trip is being recorded.
+
+ROADPRINT PRO
+Pro adds the all-time map with filters, video trip cards that draw the route, and the Terrain card: your run across the land in 3D. Pro is coming to Android soon.
+
+Never use your phone while driving.
+
+Privacy Policy: https://rimasbac.github.io/roadprint/privacy.html

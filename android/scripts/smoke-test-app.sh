@@ -4,7 +4,7 @@
 #   bash android/scripts/smoke-test-app.sh <app-debug.apk> [out-dir]
 set -euo pipefail
 apk="$1"; out="${2:-screenshots}"
-pkg=com.rimasbac.roadprint.debug
+pkg=com.roadprint.app.debug
 activity=com.rimasbac.roadprint.ui.MainActivity
 mkdir -p "$out"
 

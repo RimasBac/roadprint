@@ -3,6 +3,11 @@ name: android-app
 # Toolchain steps as proven in android-spike.yml.
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Also build the signed release AAB for Google Play and the store screenshots (docs/android/PLAY_RELEASE.md)
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'android/app/**'
@@ -161,3 +166,90 @@ jobs:
           path: screenshots/
           if-no-files-found: warn
           retention-days: 14
+
+  # Google Play (docs/android/PLAY_RELEASE.md): the release AAB, signed with the board's upload key from the
+  # repository secrets. Manual only, like TestFlight: the board or CTO starts it once per finished milestone.
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: [unit, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jnilibs
+          path: out
+      - name: Libraries
+        run: |
+          mkdir -p android/app/src/main/jniLibs
+          cp -R out/jniLibs/* android/app/src/main/jniLibs/
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@7296c772c13d12d9871528814b51fb2143c138ef # v6.4.1
+        with:
+          gradle-version: '9.6.0'
+      - name: Upload key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "ANDROID_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_UPLOAD_KEYSTORE_B64 secret: the AAB is unsigned, and Play rejects unsigned bundles."
+          fi
+      - name: Build release AAB
+        env:
+          ROADPRINT_VERSION_CODE: ${{ github.run_number }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          gradle -p android :app:bundleRelease
+          out="roadprint-1.0.0-${{ github.run_number }}.aab"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$out"
+          ls -l "$out"
+          if [ -n "${ANDROID_UPLOAD_KEYSTORE:-}" ]; then jarsigner -verify "$out" | tail -1; fi
+          rm -f "$RUNNER_TEMP/upload.jks"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: roadprint-release-aab
+          path: roadprint-*.aab
+          retention-days: 30
+
+  # The Play listing's phone screenshots: 1080 × 1920 (Play allows at most 2:1), from the debug build with the
+  # sample trip and Pro switched on, the status bar in demo mode.
+  store-screenshots:
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    needs: [apk]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: roadprint-debug-apk
+          path: .
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: Nexus 5X
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu guest -no-snapshot -noaudio -no-boot-anim
+          script: bash android/scripts/store-screenshots.sh roadprint-debug.apk store-screenshots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: play-store-screenshots
+          path: store-screenshots/
+          retention-days: 30
