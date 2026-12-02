@@ -133,14 +133,14 @@ fun LabelStat(label: String, value: String, modifier: Modifier = Modifier) {
 
 /** A settings row: label + trailing content. Padding 16 × 8, min height 44. */
 @Composable
-fun SettingsRow(label: String, labelColor: Color = LocalPalette.current.text, onClick: (() -> Unit)? = null,
+fun SettingsRow(label: String, labelColor: Color = LocalPalette.current.text, onClick: (() -> Unit)? = null, onClickLabel: String? = null,
                 enabled: Boolean = true, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(
         Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = Tokens.Size.minTouch.dp)
             .alpha(if (enabled) 1f else Tokens.Opacity.disabled)
-            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(enabled = enabled, onClickLabel = onClickLabel, onClick = onClick) else Modifier)
             .padding(horizontal = Tokens.Space.l.dp, vertical = Tokens.Space.s.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -222,7 +222,8 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
                 CoreRepo.locationAsked -> R.string.location_off
                 else -> R.string.location_not_asked
             }
-            SettingsRow(stringResource(R.string.location_access), onClick = { openAppSettings(context) }) {
+            SettingsRow(stringResource(R.string.location_access), onClick = { openAppSettings(context) },
+                onClickLabel = stringResource(R.string.opens_settings)) {
                 TokenText(stringResource(access), Tokens.Type.body, p.textSecondary)
                 Spacer(Modifier.width(Tokens.Space.s.dp))
                 Chevron()

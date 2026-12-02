@@ -7,7 +7,8 @@ if [[ "$mode" != --core ]]; then
   node Tools/design/gen-tokens.mjs
   node Tools/design/gen-card-tokens.mjs
   node Tools/design/gen-road-signs.mjs
-  git -c safe.directory="$PWD" diff --exit-code -- App/Design/Tokens.generated.swift android/app/src/main/kotlin/com/rimasbac/roadprint/design/Tokens.kt App/Design/RoadSigns.generated.swift App/Assets.xcassets RoadPrintCore/Sources/RoadPrintCore/Cards/CardTokens.generated.swift
+  node Tools/strings/gen-android-strings.mjs
+  git -c safe.directory="$PWD" diff --exit-code -- App/Design/Tokens.generated.swift android/app/src/main/kotlin/com/rimasbac/roadprint/design/Tokens.kt App/Design/RoadSigns.generated.swift App/Assets.xcassets RoadPrintCore/Sources/RoadPrintCore/Cards/CardTokens.generated.swift android/app/src/main/res/values/strings.xml
   test -z "$(git -c safe.directory="$PWD" ls-files --others --exclude-standard App/Assets.xcassets)"
   node --test Tools/design/gen-tokens.test.mjs Tools/ci/check-privacy-keys.test.mjs
   node Tools/design/check-app-literals.mjs

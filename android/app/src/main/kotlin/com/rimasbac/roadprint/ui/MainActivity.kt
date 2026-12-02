@@ -84,7 +84,10 @@ class MainActivity : ComponentActivity() {
         var storageError by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(Unit) {
             launch { delay(300); showLoading = true }
-            runCatching { CoreRepo.ready.await() }.onFailure { storageError = it.message ?: it.toString() }
+            runCatching { CoreRepo.ready.await() }.onFailure {
+                android.util.Log.e("RoadPrint", "store failed to open", it)
+                storageError = getString(R.string.storage_error_default)
+            }
             ready = true
         }
         storageError?.let { StorageUnavailableScreen(it); return }

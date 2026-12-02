@@ -1,5 +1,6 @@
 package com.rimasbac.roadprint.share
 
+import androidx.compose.ui.semantics.paneTitle
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
@@ -389,7 +390,9 @@ private fun StyleStrip(selected: Int, locked: (String) -> Boolean, onSelect: (In
     val context = LocalContext.current
     val p = LocalPalette.current
     // Four equal columns (iOS: each thumb .frame(maxWidth: .infinity)), so the strip fits narrow phones.
-    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp), verticalAlignment = Alignment.Top) {
+    val stripName = stringResource(R.string.a11y_card_style)
+    Row(Modifier.fillMaxWidth().semantics { paneTitle = stripName }.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.m.dp),
+        verticalAlignment = Alignment.Top) {
         styles.forEachIndexed { i, style ->
             val on = i == selected
             val name = stringResource(style.name)

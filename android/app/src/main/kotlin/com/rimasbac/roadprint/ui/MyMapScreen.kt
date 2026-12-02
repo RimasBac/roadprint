@@ -1,5 +1,7 @@
 package com.rimasbac.roadprint.ui
 
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.stateDescription
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
@@ -201,12 +203,13 @@ private fun MapContent(d: JSONObject, filter: MapFilter, pro: Boolean, unit: Str
     val areas = strings(d.getJSONArray("areas"))
     val shownArea = d.optString("shownArea").ifEmpty { null }
     if (part(1) && areas.size > 1 && shownArea != null) {
-        Segmented(areas.map { areaName(it) }, areas.indexOf(shownArea)) { i ->
+        Segmented(areas.map { areaName(it) }, areas.indexOf(shownArea), label = stringResource(R.string.picker_area)) { i ->
             // Places and roads belong to one part of the world.
             onFilter(filter.copy(area = areas[i], placeCode = null, road = null))
         }
     }
     if (part(1)) Segmented(listOf(stringResource(R.string.last_30_days), stringResource(R.string.all_time)), if (period == "allTime") 1 else 0,
+        label = stringResource(R.string.picker_period),
         locked = if (pro) null else 1) { i ->
         if (i == 1 && !pro) onPaywall() else onFilter(filter.copy(period = if (i == 1) "allTime" else "last30Days"))
     }
@@ -250,10 +253,10 @@ private fun areaName(raw: String) = stringResource(when (raw) {
 
 /** An iOS-style segmented picker; a locked segment carries a padlock. */
 @Composable
-internal fun Segmented(options: List<String>, selected: Int, locked: Int? = null, onSelect: (Int) -> Unit) {
+internal fun Segmented(options: List<String>, selected: Int, locked: Int? = null, label: String? = null, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(9.dp)
-    Row(Modifier.fillMaxWidth().height(32.dp).background(p.land, shape).padding(2.dp)) {
+    Row(Modifier.semantics { if (label != null) paneTitle = label }.fillMaxWidth().height(32.dp).background(p.land, shape).padding(2.dp)) {
         options.forEachIndexed { i, label ->
             val on = i == selected
             Row(Modifier.weight(1f).fillMaxSize().background(if (on) p.card else Color.Transparent, RoundedCornerShape(7.dp))
@@ -295,17 +298,18 @@ private fun Chips(d: JSONObject, applied: JSONObject, filter: MapFilter, pro: Bo
     val road = applied.optString("road").ifEmpty { null }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
         if (d.optBoolean("showYearChip")) {
-            Chip(year?.toString() ?: stringResource(R.string.all_years), year != null, pro, onPaywall,
+            Chip(year?.toString() ?: stringResource(R.string.all_years), year != null, pro, onPaywall, stringResource(R.string.picker_year),
                 listOf<Pair<String, () -> Unit>>(stringResource(R.string.all_years) to { onFilter(filter.copy(year = null)) }) +
                     years.map { y -> y.toString() to { onFilter(filter.copy(year = y)) } })
         }
         if (places.isNotEmpty()) {
             Chip(places.firstOrNull { it.first == placeCode }?.second ?: stringResource(R.string.all_places), placeCode != null, pro, onPaywall,
+                stringResource(R.string.picker_place),
                 listOf<Pair<String, () -> Unit>>(stringResource(R.string.all_places) to { onFilter(filter.copy(placeCode = null)) }) +
                     places.map { (code, name) -> name to { onFilter(filter.copy(placeCode = code)) } })
         }
         if (roads.isNotEmpty()) {
-            Chip(road ?: stringResource(R.string.all_roads), road != null, pro, onPaywall,
+            Chip(road ?: stringResource(R.string.all_roads), road != null, pro, onPaywall, stringResource(R.string.picker_road),
                 listOf<Pair<String, () -> Unit>>(stringResource(R.string.all_roads) to { onFilter(filter.copy(road = null)) }) +
                     roads.map { r -> r to { onFilter(filter.copy(road = r)) } })
         }
@@ -313,11 +317,11 @@ private fun Chips(d: JSONObject, applied: JSONObject, filter: MapFilter, pro: Bo
 }
 
 @Composable
-private fun Chip(title: String, active: Boolean, pro: Boolean, onPaywall: () -> Unit, options: List<Pair<String, () -> Unit>>) {
+private fun Chip(title: String, active: Boolean, pro: Boolean, onPaywall: () -> Unit, name: String, options: List<Pair<String, () -> Unit>>) {
     val p = LocalPalette.current
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.defaultMinSize(minHeight = Tokens.Size.minTouch.dp).clickable(interactionSource = null, indication = null) { if (pro) open = true else onPaywall() }
+        Row(Modifier.semantics { stateDescription = name }.defaultMinSize(minHeight = Tokens.Size.minTouch.dp).clickable(interactionSource = null, indication = null) { if (pro) open = true else onPaywall() }
             .wrapContentHeight().background(p.card, CircleShape)
             .border(1.dp, if (active) p.accentText else p.border, CircleShape)
             .padding(horizontal = Tokens.Space.m.dp, vertical = Tokens.Space.s.dp),
