@@ -9,8 +9,6 @@
       "what": "MyMapCardArt.labels label choice (MyMapCardDisplay.labels)" },
     { "ios": "App/Home/TripFormatting.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Trip/TripDisplay.swift",
       "what": "distance (TripRowDisplay.distanceExact; iOS formats it with MeasurementFormatter)" },
-    { "ios": "App/Share/PrintCardView.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Cards/ShareCardDisplay.swift",
-      "what": "PrintCardContent.title (ShareCardDisplay.printTitle)" },
     { "ios": "App/Share/TerrainCardView.swift", "core": "RoadPrintCore/Sources/RoadPrintCore/Cards/TerrainRibbonRuns.swift",
       "what": "TerrainCardArt.runs (ribbon runs)" }
   ]

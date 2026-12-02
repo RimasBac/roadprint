@@ -157,7 +157,7 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
         }
     }
 
-    /// iOS PrintCardContent.title.
+    /// The Print card's two title names (iOS PrintCardContent.title uses this).
     public static func printTitle(_ places: TripPlaces, startLabel: String?, endLabel: String?) -> [String] {
         let refs = places.regions.count >= 2 ? places.regions
             : places.countries.count >= 2 ? places.countries

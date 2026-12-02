@@ -159,14 +159,11 @@ enum PrintCardContent {
         return date.formatted(Date.FormatStyle(locale: locale, timeZone: utc).weekday(.wide).month(.wide).day())
     }
 
-    /// The title's two names: the first and last region (or country); one region → the two area names.
+    /// The title's two names: the first and last region (or country); one region → the two area names
+    /// (`ShareCardDisplay.printTitle`, always two names).
     static func title(places: TripPlaces, startLabel: String?, endLabel: String?) -> (String, String) {
-        let refs = places.regions.count >= 2 ? places.regions
-            : places.countries.count >= 2 ? places.countries
-            : places.regions.isEmpty ? places.countries : places.regions
-        if let first = refs.first?.name, let last = refs.last?.name, first != last { return (first, last) }
-        let a = startLabel ?? refs.first?.name ?? "", b = endLabel ?? refs.last?.name ?? ""
-        return (a, b)
+        let names = ShareCardDisplay.printTitle(places, startLabel: startLabel, endLabel: endLabel)
+        return (names.first ?? "", names.last ?? "")
     }
 
     @MainActor
