@@ -41,7 +41,13 @@ jobs:
         with:
           gradle-version: '9.6.0'
       - name: Unit tests
-        run: gradle -p android :app:testDebugUnitTest
+        # This job starts with a cold Gradle cache on branches, and plugin resolution from the public repositories
+        # fails now and then: one retry. The tests are deterministic, so a real failure fails both times.
+        run: |
+          gradle -p android :app:testDebugUnitTest || {
+            echo "::warning::unit tests: first attempt failed, retrying once"
+            gradle -p android :app:testDebugUnitTest
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
