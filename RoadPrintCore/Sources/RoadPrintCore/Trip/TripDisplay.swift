@@ -2,12 +2,13 @@ import Foundation
 
 // What a trips list row and a trip detail screen show, decided in the core (AGENTS.md §7 rule 9).
 // Apps only map these values to localized text and draw. The Android app uses them now
-// (docs/designs/android-app-0.1.md); iOS can adopt them after launch.
+// (docs/designs/android-app-0.1.md); iOS uses `needsProcessing`, `roadName` and `placesLine` and adopts
+// the rest after launch.
 
 extension TripPlaceSummary.Noun: Codable {}
 
 public extension Trip {
-    /// Ended, with raw points, and not processed yet (the rule iOS TripProcessingService uses).
+    /// Ended, with raw points, and not processed yet (iOS TripProcessingService processes these).
     var needsProcessing: Bool { status != .recording && summary == nil && !points.isEmpty }
 }
 

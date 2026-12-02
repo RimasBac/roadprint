@@ -18,15 +18,11 @@ actor TripProcessingService {
         self.store = store
     }
 
-    /// A trip that has ended but still holds raw points and no summary.
-    nonisolated static func needsProcessing(_ trip: Trip) -> Bool {
-        trip.status != .recording && trip.summary == nil && !trip.points.isEmpty
-    }
-
-    /// Processes and stores one trip. Returns false (raw points kept) if it failed.
+    /// Processes and stores one trip (one that `Trip.needsProcessing`: ended, with raw points and no
+    /// summary). Returns false (raw points kept) if it failed.
     @discardableResult
     func process(_ trip: Trip) async -> Bool {
-        guard Self.needsProcessing(trip) else { return true }
+        guard trip.needsProcessing else { return true }
         do {
             let processed = try loadedProcessor().process(trip)
             try await store.save(processed)
@@ -40,7 +36,7 @@ actor TripProcessingService {
     /// Retries every ended trip that is still unprocessed. Call on launch.
     func processPending() async {
         do {
-            for trip in try await store.allTrips() where Self.needsProcessing(trip) {
+            for trip in try await store.allTrips() where trip.needsProcessing {
                 await process(trip)
             }
         } catch {
