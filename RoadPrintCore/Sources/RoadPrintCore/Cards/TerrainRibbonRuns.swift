@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Terrain card's ribbon as drawable runs (iOS App/Share/TerrainCardView.swift `TerrainCardArt.runs`; moved
+/// The Terrain card's ribbon as drawable runs (drawn by iOS App/Share/TerrainCardView.swift and by Android; moved
 /// here so both apps draw the same runs, docs/adr/0009-shared-feature-architecture.md §3.5). A point is on the
 /// ribbon unless it is a gap with no altitude. Two consecutive on-ribbon points are joined by a solid line (the
 /// x-ray dash when the second is hidden), unless the second starts a gap or points were skipped between them:
