@@ -50,7 +50,7 @@ sealed interface Route {
 class MainActivity : ComponentActivity() {
     private enum class Tab { Drive, Map, You }
 
-    /** Debug only (CI smoke test): `--ez rp.importSample true`, `--ez rp.previewSample true`, `--ez rp.pro true`,
+    /** Debug only (CI smoke test): `--ez rp.importSample true`, `--ez rp.previewSample true`, `--ez rp.pro true`, `--ez rp.fakeStore true`,
      *  `--es rp.tab drive|map|you|alltrips`. */
     private val debugOpen = mutableStateOf<String?>(null)
     private val debugTab = mutableStateOf<String?>(null)
@@ -203,6 +203,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleDebug(intent: Intent?) {
         if (!BuildConfig.DEBUG || intent == null) return
+        if (intent.getBooleanExtra("rp.fakeStore", false)) com.rimasbac.roadprint.pro.Pro.useFakeStore()
         if (intent.hasExtra("rp.pro")) com.rimasbac.roadprint.pro.Pro.setDebug(intent.getBooleanExtra("rp.pro", false))
         if (intent.hasExtra("rp.mapParts")) MapDebug.parts = intent.getIntExtra("rp.mapParts", 0xFF)
         intent.getStringExtra("rp.tab")?.let { debugTab.value = it }

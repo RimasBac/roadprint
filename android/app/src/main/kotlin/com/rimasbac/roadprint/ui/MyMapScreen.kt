@@ -29,11 +29,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -145,7 +143,7 @@ fun MyMapScreen() {
             }
         }
     }
-    if (paywall) ProUnavailable { paywall = false }
+    if (paywall) com.rimasbac.roadprint.pro.Paywall { paywall = false }
     if (share) MyMapShareSheet(filter.json(), pro, subtitle(display)) { share = false }
 }
 
@@ -433,17 +431,6 @@ private fun TopRoads(d: MyMapDisplay, filter: MapFilter, pro: Boolean, unit: Str
             }
         }
     }
-}
-
-/** Until Play billing arrives (batch B6), Pro can't be bought on Android: the paywall says so. */
-@Composable
-fun ProUnavailable(onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.roadprint_pro)) },
-        text = { Text(stringResource(R.string.pro_unavailable)) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
-    )
 }
 
 /** The heat map: the base map with its labels, then the heat lines (iOS HeatMapView + HeatMapArt). */

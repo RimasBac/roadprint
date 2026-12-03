@@ -25,6 +25,10 @@ android {
         // The iOS marketing version (project.yml MARKETING_VERSION).
         versionName = "1.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // RevenueCat's public Android SDK key (goog_…), injected by CI from the REVENUECAT_ANDROID_KEY secret like
+        // iOS REVENUECAT_PUBLIC_KEY. Empty: nothing can be bought and the paywall says Pro isn't available.
+        buildConfigField("String", "REVENUECAT_ANDROID_KEY",
+            "\"" + (System.getenv("REVENUECAT_ANDROID_KEY") ?: "").replace("\"", "") + "\"")
     }
 
     // The upload key (Play App Signing re-signs for the store). Only from the environment: CI decodes the
@@ -129,6 +133,10 @@ dependencies {
     // Decodes the core's JSON into typed classes (core/contract) and fails on any field the two sides disagree on
     // (ADR 0009 §3.2); JetBrains, Apache 2.0, the official Kotlin serialization runtime.
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+
+    // Pro through Google Play Billing (AGENTS.md §7.4: RevenueCat entitlements, pre-approved; MIT). The same
+    // RevenueCat project as iOS, entitlement "pro" (docs/pro.md, docs/release/RELEASE_SETUP.md part B).
+    implementation("com.revenuecat.purchases:purchases:11.6.0")
 
     // JVM unit tests (the contract fixtures); Eclipse Public License 1.0, test only.
     testImplementation("junit:junit:4.13.2")

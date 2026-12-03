@@ -78,7 +78,7 @@ import com.rimasbac.roadprint.design.TokenText
 import com.rimasbac.roadprint.design.Tokens
 import com.rimasbac.roadprint.design.style
 import com.rimasbac.roadprint.ui.Format
-import com.rimasbac.roadprint.ui.ProUnavailable
+import com.rimasbac.roadprint.pro.Paywall
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -471,7 +471,7 @@ fun TerrainActions(state: TerrainCardState, pro: Boolean) {
         }
         else -> PrimaryButton(stringResource(R.string.share), enabled = false) {}
     }
-    if (state.paywall) ProUnavailable { state.paywall = false }
+    if (state.paywall) Paywall { state.paywall = false }
 }
 
 /** Writes the 1080 × 1920 PNG and opens the share sheet (iOS ShareLink, preview "RoadPrint trip card"). */

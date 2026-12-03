@@ -132,6 +132,29 @@
     <string name="top_roads">Top roads</string>
     <string name="roadprint_pro">RoadPrint Pro</string>
     <string name="pro_unavailable">Pro isn\'t available right now. Check your connection and try again.</string>
+    <string name="paywall_subtitle">Every road you\'ve driven, on one map.</string>
+    <string name="paywall_benefit_map">Your map, all time. Free shows the last 30 days.</string>
+    <string name="paywall_benefit_filters">Filter by year, place and road.</string>
+    <string name="paywall_benefit_video">Share your run as a video that draws the route.</string>
+    <string name="paywall_benefit_terrain">The Terrain card: your run across the land in 3D.</string>
+    <string name="plan_yearly">Yearly</string>
+    <string name="plan_monthly">Monthly</string>
+    <string name="plan_best_value">Best value</string>
+    <string name="plan_free_trial">7-day free trial</string>
+    <string name="plan_price_year">%1$s / year</string>
+    <string name="plan_price_month">%1$s / month</string>
+    <string name="paywall_start_trial">Start 7-day free trial</string>
+    <string name="paywall_terms_trial">Free for 7 days, then %1$s per year. Cancel anytime.</string>
+    <string name="paywall_terms_yearly">%1$s per year. Cancel anytime.</string>
+    <string name="paywall_terms_monthly">%1$s per month. Cancel anytime.</string>
+    <string name="paywall_loading">Loading prices…</string>
+    <string name="restore_purchases">Restore purchases</string>
+    <string name="nothing_to_restore">No purchases to restore on this Google account.</string>
+    <string name="paywall_legal">Payment is charged to your Google Play account at confirmation of purchase. The subscription renews automatically unless it is cancelled before the end of the current period. Manage or cancel any time in Google Play under Payments and subscriptions. If you cancel during the free trial, you won\'t be charged.</string>
+    <string name="terms_of_use">Terms of Use</string>
+    <string name="paywall_privacy">Privacy Policy</string>
+    <string name="get_pro">Get Pro</string>
+    <string name="manage_subscription">Manage subscription</string>
 
     <!-- Share cards -->
     <string name="share">Share</string>

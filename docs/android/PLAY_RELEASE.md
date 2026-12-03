@@ -1,7 +1,7 @@
 # First Google Play test release (internal testing)
 
 - Date: 2026-12-02. App: **`com.roadprint.app`** (created by the board in Play Console).
-- What ships: the Android app as on `rp/android-parity`, versionName 1.0.0 and versionCode = the CI run number. Pro can't be bought yet (B6), so Pro features show "Pro isn't available".
+- What ships: the Android app on `main`, versionName 1.0.0 and versionCode = the CI run number. Pro is sold through Google Play Billing via RevenueCat (`pro/`, the same paywall as iOS). The release build needs the `REVENUECAT_ANDROID_KEY` secret (RevenueCat → Apps → RoadPrint (Play Store) → public SDK key, `goog_…`); without it the paywall says "Pro isn't available". Play needs subscription `pro` with base plans `monthly` and `yearly` (7-day free trial offer on `yearly`), attached in RevenueCat to entitlement `pro` and the current offering (docs/release/RELEASE_SETUP.md B3–B6).
 - Everything in **[board]** steps needs your accounts or secrets. Agents never do those (AGENTS.md §6, §8).
 
 ## 1. Create the upload key [board, once]
@@ -59,7 +59,7 @@ Play asks for these before most releases. The answers below fit this build.
 | **Privacy policy** | `https://rimasbac.github.io/roadprint/privacy.html`. Its Android section is on this branch (`docs/privacy.html`) and goes live when it reaches the published site |
 | **App access** | All functionality is available without special access. There is no login |
 | **Ads** | No, the app contains no ads |
-| **Content rating** | Category: *Utility, Productivity, Communication or Other*. Violence, sexuality, language, controlled substances, gambling: **No**. Users interact or share content in the app: **No** (sharing goes out through the system share sheet). Shares location with other users: **No**. Digital purchases: **No** for this build (Yes once Pro is sold) |
+| **Content rating** | Category: *Utility, Productivity, Communication or Other*. Violence, sexuality, language, controlled substances, gambling: **No**. Users interact or share content in the app: **No** (sharing goes out through the system share sheet). Shares location with other users: **No**. Digital purchases: **Yes** (RoadPrint Pro subscription) |
 | **Target audience** | 18 and over. Not designed for children |
 | **News app** | No |
 | **Health / financial / government** | No |
@@ -77,7 +77,7 @@ Play asks for these before most releases. The answers below fit this build.
 - **Do you provide a way for users to request that their data is deleted?** Yes: You → About and privacy → Delete all data, and deleting the app. There are no accounts.
 - **Independent security review**: No.
 
-When Pro is sold (B6), add: purchase history and an app-scoped user ID through RevenueCat, following RevenueCat's Data safety guide.
+Pro is sold, so also declare: **Financial info → Purchase history** and **App activity / Device or other IDs → an app-scoped user ID**, both *Collected*, *not shared*, purpose *App functionality*, processed by RevenueCat to check the subscription (follow RevenueCat's Data safety guide).
 
 ## 7. Foreground service declaration [board submits]
 
@@ -109,4 +109,4 @@ Internal testing works without a finished listing. Closed testing and production
 
 - **Closed testing**: a personal account needs 12 testers opted in for 14 days in a row before it can apply for production ([PLAY_STORE.md](PLAY_STORE.md) §1). Start it as soon as the internal build works on your phone.
 - Read the **pre-launch report** (Play tests the build on real devices automatically) and **Android vitals** after each upload.
-- Later: upload from CI with a service account (`fastlane supply` to the internal track), and Play Billing for Pro (B6).
+- Later: upload from CI with a service account (`fastlane supply` to the internal track), done for Pro: Play Billing through RevenueCat.

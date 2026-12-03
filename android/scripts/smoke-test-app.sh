@@ -42,7 +42,8 @@ adb shell am start -W -n "$pkg/$activity"
 shot 0-first-launch 6
 tap_text "Continue"
 shot 1-drive 3
-adb shell am start -W --ez rp.importSample true -n "$pkg/$activity"
+# The test offers (rp.fakeStore, iOS -RPFakeStore) so the paywall shows its plans and prices.
+adb shell am start -W --ez rp.importSample true --ez rp.fakeStore true -n "$pkg/$activity"
 shot 2-trip-detail 12
 # The share sheet: Night Highway, then Road Atlas, then the system share sheet with the picture.
 tap_text "Share trip card"
@@ -64,8 +65,9 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 # Video is Pro: free shows the paywall and stays on Picture; Pro (debug switch) makes the MP4 and shares it.
 tap_text "Video · Pro"
+wait_text "Start 7-day free trial" 15 || { echo "::error::the paywall shows no plans"; exit 1; }
 shot 2e-video-paywall 2
-tap_text "OK"
+adb shell input keyevent KEYCODE_BACK
 sleep 1
 adb shell am start -W --ez rp.pro true -n "$pkg/$activity"
 sleep 2

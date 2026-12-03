@@ -150,7 +150,7 @@ fun RecoverySheet(recovery: Recovery, onOpenTrip: (String) -> Unit) {
     }
 }
 
-/** The You tab (iOS YouView). The Pro section arrives with batch B6; iCloud sync has no Android twin. */
+/** The You tab (iOS YouView). iCloud sync has no Android twin. */
 @Composable
 fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String) -> Unit) {
     val context = LocalContext.current
@@ -169,6 +169,11 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
     var busy by remember { mutableStateOf(false) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var deleteAllFailed by remember { mutableStateOf(false) }
+    val pro by com.rimasbac.roadprint.pro.Pro.isPro.collectAsState()
+    val proWorking by com.rimasbac.roadprint.pro.Pro.isWorking.collectAsState()
+    val proError by com.rimasbac.roadprint.pro.Pro.errorMessage.collectAsState()
+    var paywall by remember { mutableStateOf(false) }
+    val nothingToRestore = stringResource(R.string.nothing_to_restore)
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch { busy = true; YourData.read(context, uri); busy = false }
     }
@@ -198,6 +203,25 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
                 Spacer(Modifier.width(Tokens.Space.s.dp))
                 Chevron()
             }
+        }
+        // iOS YouView "RoadPrint Pro": Get Pro (free drivers), Restore purchases, Manage subscription.
+        Section(stringResource(R.string.roadprint_pro)) {
+            if (!pro) {
+                SettingsRow(stringResource(R.string.get_pro), onClick = { paywall = true }) { Chevron() }
+                RowDivider()
+            }
+            SettingsRow(stringResource(R.string.restore_purchases), enabled = !proWorking,
+                onClick = { scope.launch { com.rimasbac.roadprint.pro.Pro.restore(nothingToRestore) } }) {
+                if (proWorking) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = p.textSecondary)
+                else Chevron()
+            }
+            proError?.let {
+                TokenText(it, Tokens.Type.statLabel, p.textSecondary,
+                    Modifier.padding(start = Tokens.Space.l.dp, end = Tokens.Space.l.dp, bottom = Tokens.Space.s.dp))
+            }
+            RowDivider()
+            SettingsRow(stringResource(R.string.manage_subscription),
+                onClick = { com.rimasbac.roadprint.pro.openUrl(context, com.rimasbac.roadprint.pro.Pro.manageSubscriptionsUrl) }) { Chevron() }
         }
         Section(stringResource(R.string.your_data)) {
             SettingsRow(stringResource(R.string.export_all), enabled = hasTrips && !busy,
@@ -303,6 +327,7 @@ fun YouScreen(onAllTrips: () -> Unit, onCredits: () -> Unit, onOpenTrip: (String
             confirmButton = { TextButton(onClick = { deleteAllFailed = false }) { Text(stringResource(R.string.ok)) } },
         )
     }
+    if (paywall) com.rimasbac.roadprint.pro.Paywall { paywall = false }
 }
 
 /** iOS chevron.right in statLabel, secondary. */

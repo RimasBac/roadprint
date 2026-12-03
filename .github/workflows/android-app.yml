@@ -207,7 +207,12 @@ jobs:
           ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          # RevenueCat's public Android key (goog_…), like iOS REVENUECAT_PUBLIC_KEY. Without it Pro can't be bought.
+          REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
         run: |
+          if [ -z "$REVENUECAT_ANDROID_KEY" ]; then
+            echo "::warning::No REVENUECAT_ANDROID_KEY secret: this build can't sell Pro (the paywall says it isn't available)."
+          fi
           gradle -p android :app:bundleRelease
           out="roadprint-1.0.0-${{ github.run_number }}.aab"
           cp android/app/build/outputs/bundle/release/app-release.aab "$out"

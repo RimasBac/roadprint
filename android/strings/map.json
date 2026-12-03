@@ -374,11 +374,102 @@
     },
     "roadprint_pro": {
       "android": "RoadPrint Pro",
-      "why": "Android paywall stub until Play billing (B6)"
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
     },
     "pro_unavailable": {
       "android": "Pro isn't available right now. Check your connection and try again.",
-      "why": "Android paywall stub until Play billing (B6); iOS shows it when offers fail"
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_subtitle": {
+      "android": "Every road you've driven, on one map.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_benefit_map": {
+      "android": "Your map, all time. Free shows the last 30 days.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_benefit_filters": {
+      "android": "Filter by year, place and road.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_benefit_video": {
+      "android": "Share your run as a video that draws the route.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_benefit_terrain": {
+      "ios": "The Terrain card: your run across the land in 3D."
+    },
+    "plan_yearly": {
+      "android": "Yearly",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_monthly": {
+      "android": "Monthly",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_best_value": {
+      "android": "Best value",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_free_trial": {
+      "android": "7-day free trial",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_price_year": {
+      "android": "%1$s / year",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_price_month": {
+      "android": "%1$s / month",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_start_trial": {
+      "android": "Start 7-day free trial",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_terms_trial": {
+      "android": "Free for 7 days, then %1$s per year. Cancel anytime.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_terms_yearly": {
+      "android": "%1$s per year. Cancel anytime.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_terms_monthly": {
+      "android": "%1$s per month. Cancel anytime.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_loading": {
+      "android": "Loading prices…",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "restore_purchases": {
+      "android": "Restore purchases",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "nothing_to_restore": {
+      "android": "No purchases to restore on this Google account.",
+      "why": "Google Play wording of the iOS PaywallSheet text (Apple Account → Google Play); not in the catalog yet"
+    },
+    "paywall_legal": {
+      "android": "Payment is charged to your Google Play account at confirmation of purchase. The subscription renews automatically unless it is cancelled before the end of the current period. Manage or cancel any time in Google Play under Payments and subscriptions. If you cancel during the free trial, you won't be charged.",
+      "why": "Google Play wording of the iOS PaywallSheet text (Apple Account → Google Play); not in the catalog yet"
+    },
+    "terms_of_use": {
+      "android": "Terms of Use",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_privacy": {
+      "android": "Privacy Policy",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "get_pro": {
+      "android": "Get Pro",
+      "why": "iOS YouView uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "manage_subscription": {
+      "android": "Manage subscription",
+      "why": "iOS YouView uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
     },
     "// 7": "Share cards",
     "share": {
@@ -740,7 +831,6 @@
     "Secondary": "debug token gallery (iOS only)",
     "Segment": "debug token gallery (iOS only)",
     "Sign in to iCloud to back up your trips. They stay on this phone until then.": "iCloud banner; no Android twin (ADR 0008)",
-    "The Terrain card: your run across the land in 3D.": "paywall benefit; Android paywall arrives with B6",
     "This trip has been parked for hours. End it where you stopped?": "stale catalog entry: no Swift code uses it (delete it from the catalog)",
     "Tokens": "debug token gallery (iOS only)",
     "Trips will stay only on this phone.": "iCloud sync off alert; no Android twin (ADR 0008)",

@@ -101,7 +101,7 @@ import com.rimasbac.roadprint.design.TokenText
 import com.rimasbac.roadprint.design.Tokens
 import com.rimasbac.roadprint.design.style
 import com.rimasbac.roadprint.pro.Pro
-import com.rimasbac.roadprint.ui.ProUnavailable
+import com.rimasbac.roadprint.pro.Paywall
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
@@ -196,7 +196,7 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
             videoFailed = true
         }
     }
-    if (paywall) ProUnavailable { paywall = false }
+    if (paywall) Paywall { paywall = false }
     LaunchedEffect(tripId) {
         for (s in styles) {
             runCatching { CoreRepo.shareCard(tripId, s.id, areaFormat) }.onSuccess { cards[s.id] = it to CardTexts.make(context, it) }
