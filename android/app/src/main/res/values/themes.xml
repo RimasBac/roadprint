@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Platform theme only (no MDC dependency); Compose draws everything with Tokens. The window starts in the
+         Day background (values-night: Night), so there is no black flash before the first frame. -->
+    <style name="Theme.RoadPrint" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/rp_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

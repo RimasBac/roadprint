@@ -1,0 +1,845 @@
+{
+  "strings": {
+    "app_name": {
+      "ios": "RoadPrint"
+    },
+    "// 1": "Tabs",
+    "tab_drive": {
+      "ios": "Drive"
+    },
+    "tab_map": {
+      "ios": "Map"
+    },
+    "tab_you": {
+      "ios": "You"
+    },
+    "// 2": "First launch",
+    "first_launch_intro": {
+      "ios": "Record your drives and build a map of the roads you’ve travelled."
+    },
+    "before_you_drive": {
+      "ios": "Before you drive"
+    },
+    "driving_rule": {
+      "ios": "Start before rolling. End after parking. Never use your phone while driving."
+    },
+    "first_launch_privacy": {
+      "ios": "RoadPrint records your route only between Start Trip and End Trip. Your trips stay on this iPhone.",
+      "android": "RoadPrint records your route only between Start Trip and End Trip. Your trips stay on this phone."
+    },
+    "continue_button": {
+      "ios": "Continue"
+    },
+    "loading_trips": {
+      "ios": "Loading trips…"
+    },
+    "// 3": "Drive",
+    "drive_title": {
+      "ios": "Drive"
+    },
+    "start_trip": {
+      "ios": "Start Trip"
+    },
+    "end_trip": {
+      "ios": "End Trip"
+    },
+    "location_off_idle": {
+      "ios": "Location is off. Allow location in Settings to record a trip."
+    },
+    "gps_connects": {
+      "ios": "GPS connects after you start."
+    },
+    "last_trip": {
+      "ios": "Last trip"
+    },
+    "no_trips_yet": {
+      "ios": "No trips yet. Tap Start Trip before you roll."
+    },
+    "career_line": {
+      "ios": "Career · %@"
+    },
+    "all_trips": {
+      "ios": "All trips"
+    },
+    "recording_hint": {
+      "ios": "Recording · tap End when parked."
+    },
+    "location_off_recording": {
+      "ios": "Location is off. Your trip is still open. Enable location in Settings when parked."
+    },
+    "waiting_for_gps": {
+      "ios": "Waiting for GPS. Recording will continue when a signal is available."
+    },
+    "finishing_trip": {
+      "ios": "Finishing your trip…"
+    },
+    "alert_location_off_title": {
+      "ios": "Location is off for RoadPrint"
+    },
+    "alert_location_off_message": {
+      "ios": "Allow location in Settings to record your next trip."
+    },
+    "alert_precise_off_title": {
+      "ios": "Precise location is off"
+    },
+    "alert_precise_off_message": {
+      "ios": "Turn on Precise Location for a more accurate route, or start with approximate location."
+    },
+    "open_settings": {
+      "ios": "Open Settings"
+    },
+    "not_now": {
+      "ios": "Not now"
+    },
+    "start_anyway": {
+      "ios": "Start anyway"
+    },
+    "something_went_wrong": {
+      "ios": "Something went wrong"
+    },
+    "ok": {
+      "ios": "OK"
+    },
+    "// 4": "Recovery",
+    "recovery_forgot_title": {
+      "android": "Forgot to end?",
+      "why": "iOS uses this text (String(localized:)) but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "recovery_forgot_message": {
+      "android": "This trip includes a %1$s stop. End it there?",
+      "why": "iOS uses this text (String(localized:)) but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "recovery_end_at_stop": {
+      "ios": "End at the stop"
+    },
+    "recovery_keep_recording": {
+      "ios": "Keep recording"
+    },
+    "recovery_interrupted_title": {
+      "android": "Recording was interrupted",
+      "why": "iOS uses this text (String(localized:)) but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "recovery_interrupted_message": {
+      "android": "This trip was only partly recorded: Android stopped the app while you were driving. Continue it, or end it here. The gap will be drawn dotted.",
+      "why": "iOS uses this text (String(localized:)) but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "recovery_continue": {
+      "android": "Continue trip",
+      "why": "iOS uses this text (String(localized:)) but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "recovery_end_here": {
+      "android": "End trip here",
+      "why": "iOS uses this text (String(localized:)) but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "// 5": "Trip detail / summary",
+    "trip_complete": {
+      "ios": "Trip complete"
+    },
+    "close": {
+      "ios": "Close"
+    },
+    "done": {
+      "ios": "Done"
+    },
+    "loading_trip": {
+      "ios": "Loading trip…"
+    },
+    "trip_missing": {
+      "ios": "This trip is no longer on this iPhone.",
+      "android": "This trip is no longer on this phone."
+    },
+    "trip_failed": {
+      "ios": "We couldn't finish this trip. Your recording is saved."
+    },
+    "try_again": {
+      "ios": "Try again"
+    },
+    "short_trip_note": {
+      "ios": "This trip was too short to draw as a route. RoadPrint hides the start and end of every trip, so only the area is shown."
+    },
+    "partial_note": {
+      "ios": "Partially recorded. Part of this trip is missing because recording was interrupted."
+    },
+    "hours_moving": {
+      "ios": "hours moving"
+    },
+    "mile": {
+      "ios": "mile"
+    },
+    "miles": {
+      "ios": "miles"
+    },
+    "kilometer": {
+      "ios": "kilometer"
+    },
+    "kilometers": {
+      "ios": "kilometers"
+    },
+    "state": {
+      "ios": "state"
+    },
+    "states": {
+      "ios": "states"
+    },
+    "province": {
+      "ios": "province"
+    },
+    "provinces": {
+      "ios": "provinces"
+    },
+    "country": {
+      "ios": "country"
+    },
+    "countries": {
+      "ios": "countries"
+    },
+    "region": {
+      "ios": "region"
+    },
+    "regions": {
+      "ios": "regions"
+    },
+    "career_label": {
+      "ios": "Career: "
+    },
+    "career_added": {
+      "ios": " (+%@)"
+    },
+    "million_reached": {
+      "ios": "Million reached"
+    },
+    "to_go": {
+      "ios": "%@ to go"
+    },
+    "unit_mi": {
+      "android": "mi",
+      "why": "unit symbol; iOS gets it from MeasurementFormatter"
+    },
+    "unit_km": {
+      "ios": "km"
+    },
+    "unit_ft": {
+      "android": "ft",
+      "why": "unit symbol; iOS gets it from MeasurementFormatter"
+    },
+    "unit_m": {
+      "android": "m",
+      "why": "unit symbol; iOS gets it from MeasurementFormatter"
+    },
+    "elevation": {
+      "ios": "Elevation"
+    },
+    "highest_point": {
+      "ios": "Highest point"
+    },
+    "highest_point_line": {
+      "android": "Highest point · %1$s · %2$s %3$s",
+      "why": "one string for iOS's two ('Highest point · %@ · km %@' / 'mile %@'): the unit word is an argument"
+    },
+    "more": {
+      "ios": "More"
+    },
+    "back": {
+      "android": "Back",
+      "why": "Android navigation bar back button label (iOS draws its own back button)"
+    },
+    "delete_trip": {
+      "ios": "Delete trip"
+    },
+    "delete_trip_title": {
+      "ios": "Delete this trip?"
+    },
+    "delete_trip_message": {
+      "ios": "It will be removed from this iPhone. This can't be undone.",
+      "android": "It will be removed from this phone. This can't be undone."
+    },
+    "delete": {
+      "ios": "Delete"
+    },
+    "cancel": {
+      "ios": "Cancel"
+    },
+    "area_label": {
+      "android": "%s area",
+      "why": "the core fills %s (AndroidCore areaFormat); iOS key '%@ area'"
+    },
+    "route_map": {
+      "ios": "Route map"
+    },
+    "map_a11y_route": {
+      "ios": "Route map."
+    },
+    "map_a11y_from_to": {
+      "ios": "%@ to %@, through %@."
+    },
+    "map_a11y_through": {
+      "ios": "Through %@."
+    },
+    "map_a11y_summit": {
+      "ios": "Highest point %@."
+    },
+    "elapsed_time": {
+      "ios": "Elapsed time"
+    },
+    "date_at_time": {
+      "android": "%1$s at %2$s",
+      "why": "Android joins localized date and time; iOS formats them in one call"
+    },
+    "share_trip_card": {
+      "ios": "Share trip card"
+    },
+    "// 6": "My map",
+    "my_map": {
+      "ios": "My map"
+    },
+    "map_subtitle_empty": {
+      "ios": "Every road you drive, on one map."
+    },
+    "map_subtitle_last30": {
+      "ios": "Your last 30 days of trips"
+    },
+    "map_subtitle_since": {
+      "ios": "Every recorded trip since %@"
+    },
+    "map_empty": {
+      "ios": "Your map fills in as you drive. Every trip you record is drawn here, and the roads you drive most glow brightest."
+    },
+    "map_outside_window": {
+      "android": "No trips in the last 30 days. Your older trips are safe. Pro shows every trip on your map.",
+      "why": "iOS uses this text (String(localized:)) but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "see_pro": {
+      "android": "See Pro",
+      "why": "iOS uses this text (String(localized:)) but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "last_30_days": {
+      "ios": "Last 30 days"
+    },
+    "all_time": {
+      "ios": "All time"
+    },
+    "area_north_america": {
+      "ios": "North America"
+    },
+    "area_south_america": {
+      "ios": "South America"
+    },
+    "area_europe": {
+      "ios": "Europe"
+    },
+    "area_africa": {
+      "ios": "Africa"
+    },
+    "area_asia": {
+      "ios": "Asia"
+    },
+    "area_oceania": {
+      "ios": "Oceania"
+    },
+    "all_years": {
+      "ios": "All years"
+    },
+    "all_places": {
+      "ios": "All places"
+    },
+    "all_roads": {
+      "ios": "All roads"
+    },
+    "no_trips_match": {
+      "ios": "No trips match."
+    },
+    "clear_filters": {
+      "ios": "Clear filters"
+    },
+    "map_too_short": {
+      "ios": "These trips are too short to draw as routes."
+    },
+    "map_of_your_trips": {
+      "ios": "Map of your trips"
+    },
+    "times_driven": {
+      "ios": "Times driven"
+    },
+    "trip_word": {
+      "ios": "trip"
+    },
+    "trips_word": {
+      "ios": "trips"
+    },
+    "top_road": {
+      "ios": "top road"
+    },
+    "top_roads": {
+      "ios": "Top roads"
+    },
+    "roadprint_pro": {
+      "android": "RoadPrint Pro",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "pro_unavailable": {
+      "android": "Pro isn't available right now. Check your connection and try again.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_subtitle": {
+      "android": "Every road you've driven, on one map.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_benefit_map": {
+      "android": "Your map, all time. Free shows the last 30 days.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_benefit_filters": {
+      "android": "Filter by year, place and road.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_benefit_video": {
+      "android": "Share your run as a video that draws the route.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_benefit_terrain": {
+      "ios": "The Terrain card: your run across the land in 3D."
+    },
+    "plan_yearly": {
+      "android": "Yearly",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_monthly": {
+      "android": "Monthly",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_best_value": {
+      "android": "Best value",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_free_trial": {
+      "android": "7-day free trial",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_price_year": {
+      "android": "%1$s / year",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "plan_price_month": {
+      "android": "%1$s / month",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_start_trial": {
+      "android": "Start 7-day free trial",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_terms_trial": {
+      "android": "Free for 7 days, then %1$s per year. Cancel anytime.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_terms_yearly": {
+      "android": "%1$s per year. Cancel anytime.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_terms_monthly": {
+      "android": "%1$s per month. Cancel anytime.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_loading": {
+      "android": "Loading prices…",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "restore_purchases": {
+      "android": "Restore purchases",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "nothing_to_restore": {
+      "android": "No purchases to restore on this Google account.",
+      "why": "Google Play wording of the iOS PaywallSheet text (Apple Account → Google Play); not in the catalog yet"
+    },
+    "paywall_legal": {
+      "android": "Payment is charged to your Google Play account at confirmation of purchase. The subscription renews automatically unless it is cancelled before the end of the current period. Manage or cancel any time in Google Play under Payments and subscriptions. If you cancel during the free trial, you won't be charged.",
+      "why": "Google Play wording of the iOS PaywallSheet text (Apple Account → Google Play); not in the catalog yet"
+    },
+    "terms_of_use": {
+      "android": "Terms of Use",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "paywall_privacy": {
+      "android": "Privacy Policy",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "get_pro": {
+      "android": "Get Pro",
+      "why": "iOS YouView uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "manage_subscription": {
+      "android": "Manage subscription",
+      "why": "iOS YouView uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "// 7": "Share cards",
+    "share": {
+      "ios": "Share"
+    },
+    "share_card_preview": {
+      "ios": "RoadPrint trip card"
+    },
+    "style_night_highway": {
+      "ios": "Night Highway"
+    },
+    "style_road_atlas": {
+      "ios": "Road Atlas"
+    },
+    "card_hours": {
+      "ios": "hours"
+    },
+    "card_summit": {
+      "ios": "%@ summit"
+    },
+    "card_made_with": {
+      "ios": "Made with"
+    },
+    "style_print": {
+      "ios": "Print"
+    },
+    "backdrop_night_sky": {
+      "ios": "Night sky"
+    },
+    "backdrop_bright_sky": {
+      "ios": "Bright sky"
+    },
+    "backdrop_your_photo": {
+      "ios": "Your photo"
+    },
+    "backdrop_clear": {
+      "ios": "Clear"
+    },
+    "details": {
+      "ios": "Details"
+    },
+    "share_sticker": {
+      "ios": "Share sticker"
+    },
+    "moving_time": {
+      "ios": "Moving time"
+    },
+    "print_summit_label": {
+      "android": "Highest point · %1$s",
+      "why": "iOS 'Highest point · %@' is built in PrintCardContent; same text"
+    },
+    "card_one_trip": {
+      "ios": "1 trip"
+    },
+    "card_trips": {
+      "android": "%1$s trips",
+      "why": "the number arrives formatted (%s); iOS key '%lld trips'"
+    },
+    "card_most_driven": {
+      "ios": "Most driven: %@ · %@"
+    },
+    "share_my_map": {
+      "ios": "Share my map"
+    },
+    "share_map_preview": {
+      "ios": "RoadPrint map"
+    },
+    "format": {
+      "ios": "Format"
+    },
+    "format_picture": {
+      "ios": "Picture"
+    },
+    "format_video": {
+      "ios": "Video"
+    },
+    "format_video_pro": {
+      "android": "Video · Pro",
+      "why": "iOS builds it from '%@ · Pro'"
+    },
+    "making_video": {
+      "ios": "Making your video…"
+    },
+    "video_failed": {
+      "ios": "The video couldn't be made. Share the picture instead."
+    },
+    "share_video_preview": {
+      "ios": "RoadPrint trip video"
+    },
+    "// 8": "Terrain card (Pro)",
+    "style_terrain": {
+      "ios": "Terrain"
+    },
+    "style_pro": {
+      "ios": "%@, Pro"
+    },
+    "terrain_note_locked": {
+      "ios": "The preview shows a sample trip."
+    },
+    "terrain_note": {
+      "ios": "3D relief · downloads elevation once per area"
+    },
+    "terrain_unlock": {
+      "ios": "Unlock Terrain with Pro"
+    },
+    "terrain_locked_title": {
+      "ios": "Terrain is part of Pro"
+    },
+    "terrain_locked_subtitle": {
+      "ios": "Your run across the land in 3D"
+    },
+    "terrain_loading_title": {
+      "ios": "Drawing the land…"
+    },
+    "terrain_loading_subtitle": {
+      "ios": "Elevation for this trip’s area"
+    },
+    "terrain_offline": {
+      "ios": "Terrain will be ready when you're back online. The other cards work offline."
+    },
+    "terrain_failed": {
+      "ios": "The Terrain card couldn't be drawn for this trip. Share another card instead."
+    },
+    "terrain_summit_kicker": {
+      "ios": "Highest recorded point"
+    },
+    "terrain_elevation_unavailable": {
+      "ios": "Elevation unavailable"
+    },
+    "// 9": "Recording notification",
+    "notification_channel": {
+      "android": "Trip recording",
+      "why": "Android foreground-service notification; iOS has none"
+    },
+    "notification_title": {
+      "android": "Recording",
+      "why": "Android foreground-service notification; iOS has none"
+    },
+    "notification_text": {
+      "android": "Tap End when parked",
+      "why": "Android foreground-service notification; iOS has none"
+    },
+    "// 10": "You",
+    "you_title": {
+      "ios": "You"
+    },
+    "career_distance": {
+      "ios": "Career distance"
+    },
+    "trips": {
+      "ios": "Trips"
+    },
+    "time_driving": {
+      "ios": "Time driving"
+    },
+    "settings": {
+      "ios": "Settings"
+    },
+    "units": {
+      "ios": "Units"
+    },
+    "units_miles": {
+      "ios": "Miles"
+    },
+    "units_kilometres": {
+      "ios": "Kilometres"
+    },
+    "location_access": {
+      "ios": "Location access"
+    },
+    "location_on": {
+      "ios": "On"
+    },
+    "location_approximate": {
+      "ios": "Approximate"
+    },
+    "location_off": {
+      "ios": "Off"
+    },
+    "location_not_asked": {
+      "ios": "Not asked yet"
+    },
+    "about_privacy": {
+      "ios": "About and privacy"
+    },
+    "version": {
+      "ios": "Version"
+    },
+    "credits": {
+      "ios": "Credits"
+    },
+    "credits_map_data": {
+      "ios": "Map data"
+    },
+    "credits_map_data_text": {
+      "ios": "Made with Natural Earth. Free vector and raster map data at naturalearthdata.com. Natural Earth I land cover raster for the Terrain card."
+    },
+    "credits_photos": {
+      "ios": "Photos"
+    },
+    "credits_photos_text": {
+      "ios": "The Print card's sample backdrops: the night sky over Moab and Highway 191 by Arches National Park (US National Park Service, public domain) and a bright cloud sky by Trixia Lao (CC0)."
+    },
+    "storage_unavailable": {
+      "ios": "Storage unavailable"
+    },
+    "storage_unavailable_message": {
+      "android": "RoadPrint can’t save trips right now, so recording is turned off. Restart the app or free up space on your phone.",
+      "why": "iOS uses this text (String(localized:)) but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
+    "credits_elevation": {
+      "ios": "Elevation"
+    },
+    "credits_elevation_text": {
+      "ios": "The Terrain card downloads AWS Terrain Tiles (Mapzen and the Registry of Open Data on AWS). ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736. Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017. Austria terrain data © offene Daten Österreichs, Digitales Geländemodell (DGM) Österreich. Canada terrain data contains information licensed under the Open Government Licence – Canada. Europe terrain data produced using Copernicus data and information funded by the European Union, EU-DEM layers. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. Mexico terrain data source: INEGI, Continental relief, 2016. New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government. Norway terrain data © Kartverket. United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey."
+    },
+    "credits_fonts": {
+      "ios": "Fonts"
+    },
+    "credits_fonts_text": {
+      "ios": "Inter by the Inter Project Authors and Barlow Condensed by Jeremy Tribby, under the SIL Open Font License 1.1."
+    },
+    "debug_add_sample": {
+      "android": "Add sample trip (debug)",
+      "why": "debug builds only"
+    },
+    "privacy_policy": {
+      "ios": "Privacy policy"
+    },
+    "support": {
+      "ios": "Support"
+    },
+    "delete_all_data": {
+      "ios": "Delete all data"
+    },
+    "delete_all_title": {
+      "ios": "Delete all data?"
+    },
+    "delete_all_message": {
+      "ios": "All trips will be deleted from this iPhone. This can’t be undone.",
+      "android": "All trips will be deleted from this phone. This can’t be undone."
+    },
+    "delete_all_failed": {
+      "ios": "RoadPrint couldn’t delete all trips. Try again."
+    },
+    "// 11": "Your data (import and export)",
+    "your_data": {
+      "ios": "Your data"
+    },
+    "export_all": {
+      "ios": "Export all trips"
+    },
+    "import_trips": {
+      "ios": "Import trips"
+    },
+    "import_button": {
+      "ios": "Import"
+    },
+    "import_found": {
+      "ios": "%lld trips found"
+    },
+    "import_already_here": {
+      "ios": "%lld already here"
+    },
+    "import_will_add": {
+      "ios": "%lld will be added"
+    },
+    "import_no_times": {
+      "ios": "%lld tracks have no times. To restore, choose the .json file"
+    },
+    "import_too_short": {
+      "ios": "%lld tracks are too short to import"
+    },
+    "import_unfinished": {
+      "ios": "%lld unfinished trips skipped"
+    },
+    "couldnt_finish": {
+      "ios": "Couldn't finish"
+    },
+    "export_none": {
+      "ios": "There are no trips to export yet."
+    },
+    "export_no_space": {
+      "ios": "Your iPhone is out of space. Free some up and try again.",
+      "android": "Your phone is out of space. Free some up and try again."
+    },
+    "export_failed": {
+      "ios": "RoadPrint could not write the export files. Try again."
+    },
+    "read_failed": {
+      "ios": "RoadPrint could not open that file."
+    },
+    "import_save_failed": {
+      "ios": "RoadPrint could not save the imported trips. Nothing was lost. Try again."
+    },
+    "import_newer_version": {
+      "ios": "This file was made by a newer RoadPrint. Update the app to open it."
+    },
+    "import_not_roadprint": {
+      "ios": "This isn't a RoadPrint or GPX file."
+    },
+    "import_corrupt": {
+      "ios": "This file is damaged and can't be read."
+    },
+    "import_empty": {
+      "ios": "There are no trips in this file."
+    },
+    "// accessibility": "Accessibility names and the storage error, as iOS",
+    "a11y_card_style": {
+      "ios": "Card style"
+    },
+    "opens_settings": {
+      "ios": "Opens Settings"
+    },
+    "picker_area": {
+      "ios": "Part of the world"
+    },
+    "picker_period": {
+      "ios": "Period"
+    },
+    "picker_year": {
+      "ios": "Year"
+    },
+    "picker_place": {
+      "ios": "Place"
+    },
+    "picker_road": {
+      "ios": "Road"
+    },
+    "storage_error_default": {
+      "ios": "Your trips could not be opened."
+    }
+  },
+  "iosOnly": {
+    "%@ area": "Android area_label (core placeholder %s)",
+    "%@ · Pro": "Android format_video_pro and the locked style label",
+    "%lld trips": "Android card_trips (formatted number)",
+    "About": "debug token gallery (iOS only)",
+    "Altitude": "Swift Charts axis names (accessibility); Android chart reads its values directly",
+    "Buttons": "debug token gallery (iOS only)",
+    "Career km": "Print card career stat; shown only with a starting career distance (unset in release, PARITY_SPEC §15.10)",
+    "Career miles": "Print card career stat; shown only with a starting career distance (unset in release, PARITY_SPEC §15.10)",
+    "Colours": "debug token gallery (iOS only)",
+    "Disabled": "debug token gallery (iOS only)",
+    "Distance": "Swift Charts axis names (accessibility); Android chart reads its values directly",
+    "End it at the stop?": "stale catalog entry: no Swift code uses it (delete it from the catalog)",
+    "End of tokens": "debug token gallery (iOS only)",
+    "Highest point · %@ · km %@": "Android highest_point_line",
+    "Highest point · %@ · mile %@": "Android highest_point_line",
+    "Import test file": "debug UI-test import (iOS only)",
+    "Made with Natural Earth. Free vector and raster map data at naturalearthdata.com.": "older credits text, unused",
+    "Normal": "debug token gallery (iOS only)",
+    "Pressed": "debug token gallery (iOS only)",
+    "Primary": "debug token gallery (iOS only)",
+    "Replay finished": "debug replay (iOS only)",
+    "RoadPrint 0123456789": "debug token gallery (iOS only)",
+    "RoadPrint can't save trips right now, so recording is turned off. Restart the app or free up space on your iPhone.": "Android storage_unavailable_message (curly apostrophe, 'phone')",
+    "Route": "debug map gallery (iOS only)",
+    "Secondary": "debug token gallery (iOS only)",
+    "Segment": "debug token gallery (iOS only)",
+    "Sign in to iCloud to back up your trips. They stay on this phone until then.": "iCloud banner; no Android twin (ADR 0008)",
+    "This trip has been parked for hours. End it where you stopped?": "stale catalog entry: no Swift code uses it (delete it from the catalog)",
+    "Tokens": "debug token gallery (iOS only)",
+    "Trips will stay only on this phone.": "iCloud sync off alert; no Android twin (ADR 0008)",
+    "Turn off": "iCloud sync off alert; no Android twin (ADR 0008)",
+    "Turn off iCloud sync?": "iCloud sync off alert; no Android twin (ADR 0008)",
+    "Typography": "debug token gallery (iOS only)",
+    "Your trips are safe on this phone.": "iCloud storage full banner; no Android twin (ADR 0008)",
+    "iCloud is not available": "iCloud sync has no Android twin (PARITY_SPEC §12, ADR 0008)",
+    "iCloud storage is full": "iCloud sync has no Android twin (PARITY_SPEC §12, ADR 0008)",
+    "iCloud sync": "iCloud sync has no Android twin (PARITY_SPEC §12, ADR 0008)"
+  }
+}

@@ -18,11 +18,11 @@ enum TripFormatting {
         }
     }
 
-    /// Regions in order of first visit ("Utah · Nevada · California"); countries if no region is known.
+    /// Regions in order of first visit ("Utah · Nevada · California"); countries if no region is known
+    /// (`TripDisplay.placesLine`).
     static func placesLine(_ places: TripPlaces?) -> String? {
-        guard let places else { return nil }
-        let refs = places.regions.isEmpty ? places.countries : places.regions
-        return refs.isEmpty ? nil : refs.map(\.name).joined(separator: " · ")
+        let names = TripDisplay.placesLine(places)
+        return names.isEmpty ? nil : names.joined(separator: " · ")
     }
 
     /// Whole minutes, rounded down ("17m", "1h 5m").

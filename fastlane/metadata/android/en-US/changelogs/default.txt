@@ -1,0 +1,1 @@
+First Android test build: record trips, trip summaries with maps and elevation, share cards, My map, and import/export.

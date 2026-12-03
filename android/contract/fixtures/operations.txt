@@ -1,0 +1,16 @@
+open
+importFile
+recording.none
+overview.mi
+list.km
+detail.mi
+shareCard.nightHighway
+shareCard.roadAtlas
+shareCard.print
+myMap.free
+myMap.pro
+myMapCard.pro
+printLayout.light
+terrainPlan
+exportNames
+importPreview.same

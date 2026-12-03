@@ -22,9 +22,19 @@ enum ShareCardStyle: String, CaseIterable, Identifiable, Sendable {
 
     /// Night Highway and Road Atlas are `ShareCard`s with a map scene and a video.
     var isMapCard: Bool { self == .nightHighway || self == .roadAtlas }
+
+    /// The same style in the core.
+    var core: ShareCardStyleID {
+        switch self {
+        case .nightHighway: .nightHighway
+        case .roadAtlas: .roadAtlas
+        case .print: .print
+        case .terrain: .terrain
+        }
+    }
 }
 
-/// Where a style draws its map, and how the core lays that map out.
+/// Where a style draws its map, and how the core lays that map out (`ShareCardMapLayout` in points).
 struct ShareCardMapSpec {
     let top: CGFloat
     let height: CGFloat
@@ -33,61 +43,42 @@ struct ShareCardMapSpec {
 }
 
 /// Sizes of the share cards in points. One point is three pixels of the 1080 × 1920 export.
-/// The layout follows the Designer's review of build 15 (ROA-60, 2026-11-15): on a Story or a
-/// TikTok the app's own bars cover the top 220 px and the bottom 320 px, so every text and the
-/// mark sit between y 220 and y 1600 px (73.3 and 533.3 pt).
+/// The shared numbers are the core's `ShareCardGeometry` (the Designer's review of build 15,
+/// ROA-60): every text and the mark sit between y 220 and y 1600 px (73.3 and 533.3 pt), clear of
+/// the bars a Story or a TikTok draws.
 enum ShareCardMetrics {
-    static let size = CGSize(width: 360, height: 640)
+    private typealias G = ShareCardGeometry
+
+    static let size = CGSize(width: G.width, height: G.height)
     /// 1080 × 1920 px.
-    static let exportScale: CGFloat = 3
-    static let margin: CGFloat = 24
+    static let exportScale = CGFloat(G.exportScale)
+    static let margin = CGFloat(G.margin)
     /// 1600 px: nothing but background below this line.
-    static let storySafeBottom: CGFloat = 533.33
+    static let storySafeBottom = CGFloat(G.storySafeBottom)
     /// The signature's centre, 1550 px.
-    static let signatureCenter: CGFloat = 516.67
-    static let signatureHeight: CGFloat = 22
+    static let signatureCenter = CGFloat(G.signatureCenter)
+    static let signatureHeight = CGFloat(G.signatureHeight)
     /// The app mark in the signature, 56 px.
     static let markSize: CGFloat = 18.67
     static let markRadius: CGFloat = 4.3
     static let kickerTop: CGFloat = 80
-    static let fadeTop: CGFloat = 100
-    static let fadeBottom: CGFloat = 80
-    static let chipHeight: CGFloat = 24
-    static let ringRadius: CGFloat = 10
+    static let fadeTop = CGFloat(G.fadeTop)
+    static let fadeBottom = CGFloat(G.fadeBottom)
+    static let chipHeight = CGFloat(G.chipHeight)
+    static let ringRadius = CGFloat(G.ringRadius)
     /// How much lower the text block sits when there is no elevation strip.
-    static let noElevationShift: CGFloat = 52
-    static let atlasNoElevationShift: CGFloat = 40
+    static let noElevationShift = CGFloat(G.noElevationShift)
+    static let atlasNoElevationShift = CGFloat(G.atlasNoElevationShift)
 
     /// Region codes: never in a fade, 95 px from the route, 170 px between codes.
     static func cardLabels(height: CGFloat, band: Bool) -> MapLabelRules {
-        var rules = MapLabelRules()
-        rules.summitWidth = 84
-        rules.summitHeight = 20
-        rules.summitGap = 8.7
-        rules.summitRise = 4
-        rules.summitOffsets = [0, 3, 6, 9, 12, 16, 20, 24, -20, -24]
-        rules.summitRouteClearance = 3
-        if band { rules.regionBand = Double(fadeTop + 13)...Double(height - fadeBottom + 20) }
-        rules.regionRouteClearance = 31.7
-        rules.regionSpacing = 39
-        return rules
+        G.cardLabels(height: Double(height), band: band)
     }
 
     static func map(_ style: ShareCardStyle, hasElevation: Bool) -> ShareCardMapSpec {
-        switch style {
-        case .nightHighway, .print, .terrain:
-            // 0–1000 px; the route in the box (130, 350)–(950, 680) px.
-            let height: CGFloat = 333.33 + (hasElevation ? 0 : noElevationShift)
-            return ShareCardMapSpec(top: 0, height: height,
-                                    insets: ViewportInsets(top: 94.7, left: 21.3, bottom: 84.6, right: 21.3),
-                                    labels: cardLabels(height: height, band: true))
-        case .roadAtlas:
-            // 400–1180 px.
-            let height: CGFloat = 260 + (hasElevation ? 0 : atlasNoElevationShift)
-            return ShareCardMapSpec(top: 133.33, height: height,
-                                    insets: ViewportInsets(top: 30, left: 21, bottom: 30, right: 21),
-                                    labels: cardLabels(height: height, band: false))
-        }
+        let layout = G.map(style.core, hasElevation: hasElevation)
+        return ShareCardMapSpec(top: CGFloat(layout.top), height: CGFloat(layout.height),
+                                insets: layout.insets, labels: layout.labels)
     }
 }
 
@@ -136,19 +127,11 @@ struct ShareCardElevation: Equatable, Sendable {
     var series: [[CGPoint]]
     var summit: CGPoint
 
-    /// A nearly flat trip keeps a low line: the height is never stretched over less than this
-    /// many feet or metres.
-    static let minimumSpan = 60.0
-
+    /// The core's `ShareCardElevationShape` as points for drawing.
     static func make(_ profile: ElevationProfile) -> ShareCardElevation? {
-        let altitudes = profile.series.flatMap { $0.map(\.altitude) } + [profile.summit.altitude]
-        guard let low = altitudes.min(), let high = altitudes.max(), profile.totalDistance > 0,
-              profile.series.contains(where: { $0.count > 1 }) else { return nil }
-        let span = max(high - low, minimumSpan), total = profile.totalDistance
-        func point(_ sample: ElevationProfile.Sample) -> CGPoint {
-            CGPoint(x: min(max(sample.distance / total, 0), 1), y: min(max((sample.altitude - low) / span, 0), 1))
-        }
-        return ShareCardElevation(series: profile.series.map { $0.map(point) }, summit: point(profile.summit))
+        guard let shape = ShareCardElevationShape.make(profile) else { return nil }
+        func point(_ p: CardPoint) -> CGPoint { CGPoint(x: p.x, y: p.y) }
+        return ShareCardElevation(series: shape.series.map { $0.map(point) }, summit: point(shape.summit))
     }
 }
 
@@ -156,18 +139,15 @@ struct ShareCardElevation: Equatable, Sendable {
 struct CardMotion: Equatable, Sendable {
     /// Seconds into the video; nil for the picture.
     var time: Double?
-    var timing = CardVideo.Timing.standard
+    var timing = CardVideoTiming.standard
 
     static let still = CardMotion(time: nil)
 
     /// How much of the route is drawn.
     var progress: Double { time.map(timing.progress(at:)) ?? 1 }
 
-    /// 0 → 1 over `CardVideo.fadeSeconds` once the route's tip passes `mark` (a share of the route).
-    func appear(at mark: Double) -> Double {
-        guard let time else { return 1 }
-        return min(max((time - timing.time(atProgress: mark)) / CardVideo.fadeSeconds, 0), 1)
-    }
+    /// 0 → 1 over the timing's fade once the route's tip passes `mark` (a share of the route).
+    func appear(at mark: Double) -> Double { timing.appear(at: mark, seconds: time) }
 }
 
 enum ShareCardText {
@@ -190,13 +170,7 @@ enum ShareCardText {
     }
 
     /// "Utah → California": the first and last region (or country) of the trip.
-    static func title(places: TripPlaces) -> String {
-        let refs = places.regions.count >= 2 ? places.regions
-            : places.countries.count >= 2 ? places.countries
-            : places.regions.isEmpty ? places.countries : places.regions
-        guard let first = refs.first?.name, let last = refs.last?.name else { return "" }
-        return first == last ? first : "\(first) → \(last)"
-    }
+    static func title(places: TripPlaces) -> String { ShareCardDisplay.title(places) }
 
     /// "Utah → California · Nov 4".
     static func subtitle(places: TripPlaces, day: ShareDay, locale: Locale = .current) -> String {
@@ -209,32 +183,23 @@ enum ShareCardText {
         return parts.joined(separator: " · ")
     }
 
-    /// (3, "states"): how many regions or countries the trip crosses, with the right word.
+    /// (3, "states"): how many regions or countries the trip crosses (`ShareCardDisplay.placeCount`),
+    /// with the word from the String Catalog.
     static func placeCount(_ places: TripPlaces) -> (count: Int, noun: String)? {
-        if places.countries.count > 1 {
-            return (places.countries.count, String(localized: "countries", comment: "Share card: after a number, e.g. 3 countries."))
-        }
-        guard let first = places.regions.first else { return nil }
-        let count = places.regions.count, one = count == 1
-        switch first.code.split(separator: "-").first.map(String.init) ?? "" {
-        case "US", "AU":
-            return (count, one ? String(localized: "state", comment: "Share card: after the number 1.")
-                               : String(localized: "states", comment: "Share card: after a number, e.g. 3 states."))
-        case "CA":
-            return (count, one ? String(localized: "province", comment: "Share card: after the number 1.")
-                               : String(localized: "provinces", comment: "Share card: after a number, e.g. 3 provinces."))
-        default:
-            return (count, one ? String(localized: "region", comment: "Share card: after the number 1.")
-                               : String(localized: "regions", comment: "Share card: after a number, e.g. 3 regions."))
-        }
+        ShareCardDisplay.placeCount(places).map { (count: $0.count, noun: placeNoun($0.noun)) }
     }
 
-    /// "I-80", "US-50", "E40".
-    static func roadName(_ road: MainRoad) -> String {
-        switch road.network {
-        case .usInterstate: "I-\(road.ref)"
-        case .usHighway: "US-\(road.ref)"
-        default: road.ref
+    /// The core's noun key ("countries", "state", "states", …) as the localized word.
+    static func placeNoun(_ key: String) -> String {
+        switch key {
+        case "countries": String(localized: "countries", comment: "Share card: after a number, e.g. 3 countries.")
+        case "state": String(localized: "state", comment: "Share card: after the number 1.")
+        case "states": String(localized: "states", comment: "Share card: after a number, e.g. 3 states.")
+        case "province": String(localized: "province", comment: "Share card: after the number 1.")
+        case "provinces": String(localized: "provinces", comment: "Share card: after a number, e.g. 3 provinces.")
+        case "region": String(localized: "region", comment: "Share card: after the number 1.")
+        case "regions": String(localized: "regions", comment: "Share card: after a number, e.g. 3 regions.")
+        default: key
         }
     }
 
@@ -715,7 +680,7 @@ enum ShareCardArt {
     private static func marks(_ scene: MapScene, recorded: [MapScene.Route], labels: Labels, ink: Ink,
                               motion: CardMotion, in context: inout GraphicsContext) {
         let endAlpha = motion.appear(at: 1)
-        let summitAlpha = scene.summit.map { motion.appear(at: fraction(of: $0.position, along: recorded)) } ?? 0
+        let summitAlpha = scene.summit.map { motion.appear(at: CardVideoPlan.fraction(of: $0.position, along: recorded.map(\.points))) } ?? 0
 
         // Start and end: a fine dashed ring with a dot.
         let radius = ShareCardMetrics.ringRadius
@@ -888,24 +853,6 @@ enum ShareCardArt {
             return (paths, points.last.map { CGPoint(x: $0.x, y: $0.y) })
         }
         return (paths, nil)
-    }
-
-    /// How far along the recorded lines `point` is (its nearest vertex), as a share of their length.
-    static func fraction(of point: PlanePoint, along routes: [MapScene.Route]) -> Double {
-        let total = routes.map(length).reduce(0, +)
-        guard total > 0 else { return 0 }
-        var walked = 0.0, best = (distance: Double.infinity, at: 0.0)
-        for route in routes {
-            for (index, vertex) in route.points.enumerated() {
-                if index > 0 {
-                    let a = route.points[index - 1]
-                    walked += hypot(vertex.x - a.x, vertex.y - a.y)
-                }
-                let d = hypot(vertex.x - point.x, vertex.y - point.y)
-                if d < best.distance { best = (d, walked) }
-            }
-        }
-        return best.at / total
     }
 
     private static func length(_ route: MapScene.Route) -> Double {

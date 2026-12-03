@@ -159,40 +159,10 @@ enum TerrainCardArt {
                                                          startPoint: CGPoint(x: 0, y: bottom.minY), endPoint: CGPoint(x: 0, y: bottom.maxY)))
     }
 
-    /// The ribbon's runs from the core's points (`TerrainRibbonPoint`): a point is on the ribbon unless it
-    /// is a gap with no altitude. Two consecutive on-ribbon points are joined by a solid line (or the
-    /// x-ray dash when the second is hidden), unless the second starts a gap or points were skipped
-    /// between them: then a straight dotted link joins them.
-    static func runs(_ points: [TerrainRibbonPoint]) -> (visible: [[CardPoint]], hidden: [[CardPoint]], gaps: [[CardPoint]]) {
-        var visible: [[CardPoint]] = [], hidden: [[CardPoint]] = [], gaps: [[CardPoint]] = []
-        var current: [CardPoint] = [], currentHidden = false
-        func flush() {
-            if current.count > 1 { if currentHidden { hidden.append(current) } else { visible.append(current) } }
-            current = []
-        }
-        var previous: (index: Int, point: TerrainRibbonPoint)?
-        for (index, point) in points.enumerated() where !(point.gap && point.elevation == nil) {
-            defer { previous = (index, point) }
-            guard let prev = previous else { continue }
-            let (pi, a) = prev
-            if pi == index - 1, !point.gap {
-                if current.isEmpty || currentHidden != point.hidden {
-                    flush()
-                    current = [a.position]
-                    currentHidden = point.hidden
-                }
-                current.append(point.position)
-            } else {
-                flush()
-                gaps.append([a.position, point.position])
-            }
-        }
-        flush()
-        return (visible, hidden, gaps)
-    }
-
     private static func ribbon(_ points: [TerrainRibbonPoint], scale: CGFloat, in context: inout GraphicsContext) {
-        let R = T.Ribbon.self, (visible, hidden, gaps) = runs(points)
+        // The core splits the ribbon into solid, x-ray and dotted runs (`TerrainRibbonRuns`).
+        let R = T.Ribbon.self, split = TerrainRibbonRuns(points)
+        let visible = split.visible, hidden = split.hidden, gaps = split.gaps
         let color = Color(cardHex: R.color)
         func strokes(_ runs: [[CardPoint]], _ shading: GraphicsContext.Shading, _ style: StrokeStyle, in ctx: inout GraphicsContext) {
             for run in runs { ctx.stroke(CardDraw.polyline(run, scale), with: shading, style: style) }

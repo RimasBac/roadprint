@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design/tokens.json Day.background; values-night has Night.background. -->
+    <color name="rp_background">#F5F3EE</color>
+</resources>

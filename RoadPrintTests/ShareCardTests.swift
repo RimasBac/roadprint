@@ -62,8 +62,8 @@ final class ShareCardTests: XCTestCase {
         XCTAssertEqual(content.stats.map(\.value), ["644", "10:22", "3", "7,238"])
         XCTAssertEqual(content.stats.last?.label, "ft summit")
         XCTAssertEqual(content.crossedCodes, ["US", "US-UT", "US-NV", "US-CA"])
-        XCTAssertEqual(ShareCardText.roadName(MainRoad(network: .usInterstate, ref: "80", countryCode: "US")), "I-80")
-        XCTAssertEqual(ShareCardText.roadName(MainRoad(network: .eRoad, ref: "E67")), "E67")
+        XCTAssertEqual(TripDisplay.roadName(MainRoad(network: .usInterstate, ref: "80", countryCode: "US")), "I-80")
+        XCTAssertEqual(TripDisplay.roadName(MainRoad(network: .eRoad, ref: "E67")), "E67")
         // The card shows the main road as its sign.
         XCTAssertNil(content.mainRoad)
         var onI80 = trip

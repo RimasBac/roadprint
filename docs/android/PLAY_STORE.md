@@ -1,6 +1,6 @@
 # RoadPrint on Google Play: integration plan
 
-- Date: 2026-11-26. Status: **draft for the board.** Nothing here starts before the iOS App Store launch (board, 2026-11-26), the Play Console account included.
+- Date: 2026-11-26, updated 2026-12-02. Status: **in progress.** The board opened the Play Console account and created `com.roadprint.app` (2026-12-02); the first internal test build follows [PLAY_RELEASE.md](PLAY_RELEASE.md).
 - Goes with [ADR 0007](../adr/0007-android-port.md) (Android app) and [ADR 0008](../adr/0008-android-backup.md) (backup). The phases are in [PLAN.md](PLAN.md).
 - Mirrors what we already do for Apple: `docs/BUILD_PIPELINE.md`, fastlane, TestFlight, `docs/pro.md`.
 
@@ -28,7 +28,7 @@ Everything marked **[board]** costs money, needs an identity, or touches account
 ## 3. The app record [board, then agents]
 
 1. Create the app: name **RoadPrint: Trucker Heatmap** (26 of 30 characters), default language en-US, App, Free (with in-app purchases).
-2. **Package name `com.rimasbac.roadprint`**, the same as the iOS bundle ID. It can never change after the first upload.
+2. **Package name `com.roadprint.app`** (board created the app, 2026-12-02; the iOS bundle ID stays `com.rimasbac.roadprint`). It can never change after the first upload.
 3. **Play App Signing** (required for AABs). Google holds the app signing key. **[board]** generates the **upload key** (`keytool`), keeps an offline copy, and stores it as GitHub secrets `ANDROID_UPLOAD_KEYSTORE_B64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`. Never commit it. If it's lost, Google can reset the upload key; the app signing key stays safe with Google.
 4. **The first AAB is uploaded by hand** to the internal track in Play Console. The Publishing API works only after the package exists.
 5. **API access for CI [board]:** Google Cloud project → enable *Google Play Android Developer API* → service account → JSON key → GitHub secret `PLAY_SERVICE_ACCOUNT_JSON` → Play Console *Users and permissions* → invite the service account with *Release to testing tracks* and *Manage store listing* only. Production releases stay manual (board decision, the same as App Store submission).
@@ -65,7 +65,7 @@ Everything marked **[board]** costs money, needs an identity, or touches account
 
 1. Play Console → Monetise → **Subscriptions** → one subscription, product ID **`pro`**, with two **base plans**: `monthly` (auto-renewing, 1 month, $4.99) and `yearly` (auto-renewing, 1 year, $39.99). Use Play's price templates for local prices (plan §8).
 2. **Offer** on `yearly`: a 7-day free trial, eligibility *new customer acquisition* (Play's term for "never had this subscription").
-3. RevenueCat: add the Android app (package `com.rimasbac.roadprint`), upload the **service account JSON** with *View financial data* + *Manage orders and subscriptions* permissions, and turn on **Real-time developer notifications** (Google Cloud Pub/Sub topic; RevenueCat gives the topic setup steps).
+3. RevenueCat: add the Android app (package `com.roadprint.app`), upload the **service account JSON** with *View financial data* + *Manage orders and subscriptions* permissions, and turn on **Real-time developer notifications** (Google Cloud Pub/Sub topic; RevenueCat gives the topic setup steps).
 4. RevenueCat products `pro:monthly` and `pro:yearly` → attach to the **existing `pro` entitlement** and add them to the existing offering's annual and monthly packages. `ProPolicy` and the paywall rules in `docs/pro.md` don't change.
 5. App: `RevenueCatPurchaseService` (Kotlin) with the Android public SDK key from a build config field injected by CI (`REVENUECAT_ANDROID_KEY`), like iOS. A "Manage subscription" link opens the Play subscriptions page (deep link with `sku` and `package`). "Restore purchases" calls RevenueCat `restorePurchases`.
 6. Test purchases with license testers on the internal track: renewals are accelerated (monthly ≈ 5 min), so test renewal, grace period, account hold, cancel, and restore on a second device.

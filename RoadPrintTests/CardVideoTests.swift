@@ -7,7 +7,7 @@ import RoadPrintCore
 @MainActor
 final class CardVideoTests: XCTestCase {
     func testTimingHoldsDrawsAndHolds() {
-        let timing = CardVideo.Timing.standard
+        let timing = CardVideoTiming.standard
         XCTAssertEqual(timing.frameCount, 150)
         XCTAssertEqual(timing.progress(atFrame: 0), 0)
         XCTAssertEqual(timing.progress(atFrame: 5), 0, "a short empty map first")
@@ -16,8 +16,8 @@ final class CardVideoTests: XCTestCase {
         XCTAssertEqual(timing.progress(at: 3.0), 1, "two seconds of the finished card")
         let drawing = (0..<timing.frameCount).map(timing.progress(atFrame:))
         XCTAssertEqual(drawing, drawing.sorted(), "never goes back")
-        XCTAssertEqual(CardVideo.eased(0.5), 0.875, accuracy: 1e-9)
-        XCTAssertGreaterThan(CardVideo.eased(0.1), 0.25, "sets off at once")
+        XCTAssertEqual(CardVideoTiming.eased(0.5), 0.875, accuracy: 1e-9)
+        XCTAssertGreaterThan(CardVideoTiming.eased(0.1), 0.25, "sets off at once")
         for p in [0.1, 0.5, 0.9] {
             XCTAssertEqual(timing.progress(at: timing.time(atProgress: p)), p, accuracy: 1e-9)
         }
@@ -39,8 +39,8 @@ final class CardVideoTests: XCTestCase {
         XCTAssertEqual(half.tip?.x ?? 0, 100, accuracy: 1e-9)
         XCTAssertEqual(half.tip?.y ?? 1, 0, accuracy: 1e-9)
         XCTAssertNil(ShareCardArt.trimmed([route], progress: 1).tip)
-        XCTAssertEqual(ShareCardArt.fraction(of: PlanePoint(x: 99, y: 98), along: [route]), 1, accuracy: 1e-9)
-        XCTAssertEqual(ShareCardArt.fraction(of: PlanePoint(x: 1, y: 1), along: [route]), 0, accuracy: 1e-9)
+        XCTAssertEqual(CardVideoPlan.fraction(of: PlanePoint(x: 99, y: 98), along: [route.points]), 1, accuracy: 1e-9)
+        XCTAssertEqual(CardVideoPlan.fraction(of: PlanePoint(x: 1, y: 1), along: [route.points]), 0, accuracy: 1e-9)
         let content = CardDebugView.fixtureContent
         XCTAssertEqual(content.distanceText(progress: 1), content.distanceValue)
         XCTAssertEqual(content.distanceText(progress: 0), "0")
@@ -69,7 +69,7 @@ final class CardVideoTests: XCTestCase {
         let seconds = Date().timeIntervalSince(started)
         let asset = AVURLAsset(url: url)
         let duration = try await asset.load(.duration).seconds
-        XCTAssertEqual(duration, CardVideo.Timing.standard.duration, accuracy: 0.1)
+        XCTAssertEqual(duration, CardVideoTiming.standard.duration, accuracy: 0.1)
         let tracks = try await asset.loadTracks(withMediaType: .video)
         let track = try XCTUnwrap(tracks.first)
         let size = try await track.load(.naturalSize)
@@ -80,7 +80,7 @@ final class CardVideoTests: XCTestCase {
         video.name = "video-night-highway-i80"
         video.lifetime = .keepAlways
         add(video)
-        let note = XCTAttachment(string: "Rendered \(CardVideo.Timing.standard.frameCount) frames in \(String(format: "%.1f", seconds)) s on the CI simulator.")
+        let note = XCTAttachment(string: "Rendered \(CardVideoTiming.standard.frameCount) frames in \(String(format: "%.1f", seconds)) s on the CI simulator.")
         note.name = "video-night-highway-i80-timing"
         note.lifetime = .keepAlways
         add(note)

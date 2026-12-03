@@ -175,7 +175,7 @@ final class SwiftDataTripStoreTests: XCTestCase {
         try await store.save(raw)
         let service = TripProcessingService(store: store)
 
-        let pending = try await store.allTrips().filter(TripProcessingService.needsProcessing)
+        let pending = try await store.allTrips().filter(\.needsProcessing)
         XCTAssertEqual(pending.count, 1)
         await service.processPending()
 
@@ -194,13 +194,13 @@ final class SwiftDataTripStoreTests: XCTestCase {
         XCTAssertEqual(fetched?.route, route)
         XCTAssertGreaterThan(fetched?.summary?.distanceMeters ?? 0, 50_000)
         XCTAssertEqual(fetched?.schemaVersion, Trip.processedSchemaVersion)
-        XCTAssertFalse(TripProcessingService.needsProcessing(try XCTUnwrap(fetched)))
+        XCTAssertFalse(try XCTUnwrap(fetched).needsProcessing)
     }
 
     func testRecordingTripIsNotProcessed() {
         var t = longTrip()
         t.status = .recording
-        XCTAssertFalse(TripProcessingService.needsProcessing(t))
+        XCTAssertFalse(t.needsProcessing)
     }
 
     // MARK: ROA-108 sync

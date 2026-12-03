@@ -5,7 +5,7 @@ name: android-spike
 on:
   workflow_dispatch:
   pull_request:
-    paths: ['android/spike/**', 'android/core-bridge/**', '.github/workflows/android-spike.yml']
+    paths: ['android/spike/**', 'android/core-bridge/**', 'android/scripts/**', '.github/workflows/android-spike.yml']
 permissions:
   contents: read
 concurrency:
@@ -108,7 +108,7 @@ jobs:
             "$SWIFT" build -c release --package-path android/core-bridge --swift-sdk "$SDK" --triple $triple --static-swift-stdlib --product RoadPrintBridge
             BIN=$("$SWIFT" build -c release --package-path android/core-bridge --swift-sdk "$SDK" --triple $triple --show-bin-path)
             SEARCH="$BIN $(find ~/.swiftpm ~/.config/swiftpm -path '*swift-sdks*' -path "*$arch*" -name '*.so' -printf '%h\n' 2>/dev/null | sort -u) $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$arch-linux-android"
-            python3 android/spike/scripts/collect-native-libs.py "$NDK_BIN" $abi "$BIN/libRoadPrintBridge.so" out/jniLibs/$abi out/libs-$abi.txt $SEARCH
+            python3 android/scripts/collect-native-libs.py "$NDK_BIN" $abi "$BIN/libRoadPrintBridge.so" out/jniLibs/$abi out/libs-$abi.txt $SEARCH
           done
       - name: ICU breakdown (arm64, dynamic, measuring only)
         run: |
@@ -116,7 +116,7 @@ jobs:
           "$SWIFT" build -c release --package-path android/core-bridge --scratch-path .build-dyn --swift-sdk "$SDK" --triple $triple --product RoadPrintBridge
           BIN=$("$SWIFT" build -c release --package-path android/core-bridge --scratch-path .build-dyn --swift-sdk "$SDK" --triple $triple --show-bin-path)
           SEARCH="$BIN $(find ~/.swiftpm ~/.config/swiftpm -path '*swift-sdks*' -path '*aarch64*' -name '*.so' -printf '%h\n' 2>/dev/null | sort -u) $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android"
-          python3 android/spike/scripts/collect-native-libs.py "$NDK_BIN" arm64-v8a "$BIN/libRoadPrintBridge.so" out/measure/arm64-v8a out/libs-measure-arm64.txt $SEARCH
+          python3 android/scripts/collect-native-libs.py "$NDK_BIN" arm64-v8a "$BIN/libRoadPrintBridge.so" out/measure/arm64-v8a out/libs-measure-arm64.txt $SEARCH
       - name: Resource bundles for the phone tests
         run: *bundles
       - name: Build aarch64 core tests (for the phone, Phase 0c)
@@ -132,7 +132,7 @@ jobs:
           # Swift 6.4 (swift-build): <Target>-test-runner + <Target>.so; older toolchains: <Package>PackageTests.xctest.
           for entry in "$TBIN"/*-test-runner "$TBIN"/RoadPrintCoreTests.so "$TBIN"/*.xctest; do
             [ -e "$entry" ] || continue
-            python3 android/spike/scripts/collect-native-libs.py "$NDK_BIN" arm64-v8a "$entry" out/core-tests-arm64 "out/libs-tests-$(basename "$entry").txt" $SEARCH
+            python3 android/scripts/collect-native-libs.py "$NDK_BIN" arm64-v8a "$entry" out/core-tests-arm64 "out/libs-tests-$(basename "$entry").txt" $SEARCH
           done
           cp -R build/android-bundles/*.bundle out/core-tests-arm64/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

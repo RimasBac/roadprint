@@ -8,6 +8,7 @@ Read this before touching the repo. The rules apply to every agent in the RoadPr
 - **Visual target:** [docs/plan/mockups/](docs/plan/mockups/) (trip summary, share cards, heatmap). Colours and fonts are in plan §5.1.
 - **Visual plan:** [docs/design/DESIGN_PLAN.md](docs/design/DESIGN_PLAN.md) (signature, the two themes, the five card styles, the feel standard in [docs/design/FEEL_STANDARD.md](docs/design/FEEL_STANDARD.md)).
 - **Screen list:** [docs/design/SCREENS.md](docs/design/SCREENS.md) (every page, sheet, alert and system prompt for v1).
+- **Android app and shared features:** [docs/android/HANDBOOK.md](docs/android/HANDBOOK.md) (the Android app, the core facade and contract, generated strings, the twin guard, Google Play). Read it before any work that touches Android or a feature both apps ship.
 - **Platform:** a native iPhone app in Swift and SwiftUI. iPhone only for v1.
 - **Definition of done:** plan §15.
 - `docs/archive/` holds older plan versions. Read them for background only; don't build from them.
@@ -70,7 +71,7 @@ Never try these yourself. Create an issue assigned to the board with exact, numb
 
 v1 is iPhone only, but an Android version may follow (plan §3). These rules keep that from becoming a full rewrite. They cost nothing on iOS, and the CTO checks them in review.
 
-**Android Phase 0 has started** (board, 2026-11-30): the shared-core spike in [docs/designs/android-phase0-spike.md](docs/designs/android-phase0-spike.md). The board runs it directly; Paperclip agents don't take Android work until the board opens Android issues.
+**The Android app exists** (board, 2026-11-30 to 2026-12-02): it matches the iPhone app except Pro purchases, on branch `rp/android-parity` (PR #136), and its first build is in Google Play internal testing as `com.roadprint.app`. Start with [docs/android/HANDBOOK.md](docs/android/HANDBOOK.md). The board runs Android work directly; Paperclip agents take Android work only when the board opens Android issues, but every core change must keep the Android app and its contract fixtures green (§7, ADR 0009).
 
 1. **`RoadPrintCore` stays free of Apple frameworks** (§2). All pure logic goes there, so it can be compiled with Swift for Android or ported to Kotlin using its tests as the spec.
 2. **Storage and sync sit behind protocols** (for example `TripStore` and `SyncService`). SwiftData + CloudKit is one implementation. Feature code never imports SwiftData or CloudKit directly; only the storage layer does.
@@ -80,7 +81,7 @@ v1 is iPhone only, but an Android version may follow (plan §3). These rules kee
 6. **Design values come from `Design/tokens.json`,** and Swift constants are generated from it, never hard-coded.
 7. **Domain models in the core are plain value types** (structs, enums, `Codable`), not SwiftData `@Model` classes. The app maps them to and from storage.
 8. **Readers before writers.** Readers reject a trip `schemaVersion` or an archive `archiveVersion` newer than they know (`docs/data-format.md`, `ArchiveError.newerVersion`). A new version ships first as a reader only. Writing it starts only when the reader has shipped in an App Store release **and** the board has agreed to start writing (normally one release later). This already applies on iOS: CloudKit syncs the trip blobs between a driver's iPhones, so an older build on a second phone would reject the trip. Restoring an older backup is affected the same way. Optional fields that old readers ignore don't need a new version, because `Codable` skips unknown keys. But an older build that re-saves the trip drops them, so a new optional field must be one the app can rebuild or afford to lose.
-9. **Screen state is decided in the core.** What a screen shows is decided in core: display values (units converted, rounded, ready to format), which empty, error or locked state applies, paywall decisions, and the recording state machine. User-facing strings stay in the app's String Catalog (§8), keyed by those core values. Views only map them to text and lay them out. New code follows this. Moving existing app-side logic (such as `App/Home/TripFormatting.swift`) to the core waits until after the iOS launch.
+9. **Screen state is decided in the core.** What a screen shows is decided in core: display values (units converted, rounded, ready to format), which empty, error or locked state applies, paywall decisions, and the recording state machine. User-facing strings stay in the app's String Catalog (§8), keyed by those core values. Views only map them to text and lay them out. New code follows this. Moving existing app-side logic (such as `App/Home/TripFormatting.swift`) to the core waits until after the iOS launch, with one exception (board, 2026-12-02): iOS may already switch to a core type that is identical to its own copy, when the swap changes nothing the driver sees. Each swap removes the iOS copy, removes its pair from `Tools/ci/twins.json`, and is verified by macOS CI with screenshots ([ADR 0009](docs/adr/0009-shared-feature-architecture.md) §4).
 
 Once the board accepts [ADR 0007](docs/adr/0007-android-port.md), these also apply ([docs/android/PLAN.md](docs/android/PLAN.md) §4):
 

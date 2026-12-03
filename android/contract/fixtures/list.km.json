@@ -1,0 +1,27 @@
+[
+  {
+    "distance" : 1037,
+    "distanceExact" : 1037.1177816735074,
+    "id" : "<id-1>",
+    "mainRoad" : {
+      "countryCode" : "US",
+      "network" : "usInterstate",
+      "ref" : "80"
+    },
+    "mainRoadName" : "I-80",
+    "movingSeconds" : 37336,
+    "places" : [
+      "Utah",
+      "Nevada",
+      "California"
+    ],
+    "placesLine" : [
+      "Utah",
+      "Nevada",
+      "California"
+    ],
+    "startedAt" : 1780322400000,
+    "status" : "completed",
+    "unit" : "kilometers"
+  }
+]
