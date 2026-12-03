@@ -103,6 +103,9 @@ adb shell am start -W --es rp.tab you --ez rp.previewSample true -n "$pkg/$activ
 shot 4b-import-preview 4
 tap_text "Cancel"
 sleep 2
+# Your data is below RoadPrint Pro, past the fold on this 320 × 640 emulator.
+adb shell input swipe 160 500 160 150 400
+sleep 1
 tap_text "Export all trips"
 shot 4c-export-share 4
 adb shell input keyevent KEYCODE_BACK

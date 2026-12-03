@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -220,6 +222,7 @@ private fun Benefit(glyph: Glyph, text: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanRow(offer: PurchaseOffer, title: String, detail: String?, badge: String?, selected: Boolean, tag: String,
                     onClick: () -> Unit) {
@@ -241,10 +244,13 @@ private fun PlanRow(offer: PurchaseOffer, title: String, detail: String?, badge:
     ) {
         RadioGlyph(selected)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = p.text, style = Tokens.Type.body.style().copy(fontWeight = FontWeight.SemiBold))
+            // On a narrow phone the badge moves under the title instead of breaking up.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp), verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(title, color = p.text, style = Tokens.Type.body.style().copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1, softWrap = false)
                 badge?.let {
-                    Text(it, color = p.buttonPrimaryLabel,
+                    Text(it, color = p.buttonPrimaryLabel, maxLines = 1, softWrap = false,
                         style = Tokens.Type.statLabel.style().copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier.background(p.buttonPrimary, CircleShape).padding(horizontal = Tokens.Space.s.dp, vertical = 2.dp))
                 }
