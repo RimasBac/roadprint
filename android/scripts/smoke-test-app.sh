@@ -65,8 +65,12 @@ adb shell input keyevent KEYCODE_BACK
 sleep 2
 # Video is Pro: free shows the paywall and stays on Picture; Pro (debug switch) makes the MP4 and shares it.
 tap_text "Video · Pro"
-wait_text "Start 7-day free trial" 15 || { echo "::error::the paywall shows no plans"; exit 1; }
+wait_text "RoadPrint Pro" 15 || { echo "::error::Video · Pro opened no paywall"; exit 1; }
 shot 2e-video-paywall 2
+# The plans and the buy button are below the fold on this 320 × 640 emulator.
+adb shell input swipe 160 560 160 120 400
+wait_text "Start 7-day free trial" 15 || { echo "::error::the paywall shows no plans"; exit 1; }
+shot 2e2-video-paywall-plans 1
 adb shell input keyevent KEYCODE_BACK
 sleep 1
 adb shell am start -W --ez rp.pro true -n "$pkg/$activity"
