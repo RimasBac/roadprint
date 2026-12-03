@@ -116,3 +116,15 @@ cd Tools/places && npm install --include=dev && node build-areas.mjs
 - **Input:** Natural Earth 5.1.x 1:10m `ne_10m_populated_places.zip`, sha256 `cd149186f03d2603e0410da399b980a4357d0ac32d3a2305a49ed3dffcc41d7b` (pinned in the script).
 - **Output:** deterministic; 4,215 places, 84,339 bytes (limit 400 KB), sha256 `16adafcc242f68bd3b620ffaeaac900c68b13e077a98e5e231940e707f9df891`.
 - **Licence and attribution:** Natural Earth is in the public domain. "Made with Natural Earth." Settings shows this credit (M7).
+
+## stores/check.py
+
+Read-only check that agents can reach App Store Connect, Google Play and RevenueCat, using the keys in env vars described in [docs/release/AGENT_STORE_ACCESS.md](../docs/release/AGENT_STORE_ACCESS.md). It prints one block per service (OK / WARN / FAIL / SKIP): the app, its subscriptions, RevenueCat's `pro` entitlement products and the current offering. It never changes anything and never prints a key or token.
+
+```sh
+python3 Tools/stores/check.py                  # all three
+python3 Tools/stores/check.py --only revenuecat
+python3 -m unittest discover -s Tools/stores -p 'test_*.py'   # offline tests
+```
+
+`storeauth.py` holds the shared signing (ES256 for Apple, RS256 for Google) and HTTP helpers for the edit scripts that follow. It uses the `cryptography` package when it's installed, otherwise the `openssl` command. No other dependencies.
