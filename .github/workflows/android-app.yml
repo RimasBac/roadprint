@@ -8,6 +8,10 @@ on:
         description: Also build the signed release AAB for Google Play and the store screenshots (docs/android/PLAY_RELEASE.md)
         type: boolean
         default: false
+      tester_pro:
+        description: "Closed testing only: every install of the release AAB gets Pro free for 90 days. Never promote it to production (docs/android/PLAY_RELEASE.md, Tester Pro)"
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'android/app/**'
@@ -211,12 +215,18 @@ jobs:
           ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
           # RevenueCat's public Android key (goog_…), like iOS REVENUECAT_PUBLIC_KEY. Without it Pro can't be bought.
           REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
+          # YES only when asked for: closed testers get Pro without the paywall (iOS tester_pro, ROA-124).
+          RP_TESTER_PRO: ${{ inputs.tester_pro && 'YES' || 'NO' }}
         run: |
           if [ -z "$REVENUECAT_ANDROID_KEY" ]; then
             echo "::warning::No REVENUECAT_ANDROID_KEY secret: this build can't sell Pro (the paywall says it isn't available)."
           fi
           gradle -p android :app:bundleRelease
           out="roadprint-1.0.0-${{ github.run_number }}.aab"
+          if [ "$RP_TESTER_PRO" = YES ]; then
+            out="roadprint-1.0.0-${{ github.run_number }}-testerpro.aab"
+            echo "::notice::Tester Pro build: every install gets Pro free for 90 days. Closed testing only, never production."
+          fi
           cp android/app/build/outputs/bundle/release/app-release.aab "$out"
           ls -l "$out"
           if [ -n "${ANDROID_UPLOAD_KEYSTORE:-}" ]; then jarsigner -verify "$out" | tail -1; fi

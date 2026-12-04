@@ -54,8 +54,28 @@ class FakePurchaseService : PurchaseService {
 }
 
 /**
+ * Closed-test builds ([BuildConfig.TESTER_PRO], iOS TesterProPurchaseService, ROA-124): Pro without the paywall until
+ * [until], so testers never pay. Nothing is bought or restored through the store while it lasts. After [until] the
+ * real store decides again, so a tester build that reached production by mistake stops giving Pro away.
+ */
+class TesterProPurchaseService(
+    private val store: PurchaseService,
+    private val until: Long,
+    private val now: () -> Long = System::currentTimeMillis,
+) : PurchaseService {
+    private val active: Boolean get() = now() < until
+    override suspend fun isPro() = active || store.isPro()
+    override fun listen(onChange: (Boolean) -> Unit) = store.listen { onChange(active || it) }
+    override suspend fun offers() = store.offers()
+    override suspend fun purchase(activity: Activity, offer: PurchaseOffer): Boolean? =
+        if (active) true else store.purchase(activity, offer)
+    override suspend fun restore() = active || store.restore()
+}
+
+/**
  * The driver's entitlement and the offers (iOS ProStore), observed by the screens. [start] picks the service once,
- * from the Application: RevenueCat when this build has a key, else the offline one.
+ * from the Application: RevenueCat when this build has a key, else the offline one, wrapped for tester Pro in
+ * closed-test builds.
  */
 object Pro {
     /** The RevenueCat entitlement shared with iOS (docs/pro.md). Feature code never checks products. */
@@ -87,7 +107,8 @@ object Pro {
     /** Once, from the Application. */
     fun start(context: Context) {
         val key = BuildConfig.REVENUECAT_ANDROID_KEY
-        use(if (key.isBlank()) OfflinePurchaseService else RevenueCatPurchaseService(context.applicationContext, key))
+        val store = if (key.isBlank()) OfflinePurchaseService else RevenueCatPurchaseService(context.applicationContext, key)
+        use(if (BuildConfig.TESTER_PRO) TesterProPurchaseService(store, BuildConfig.TESTER_PRO_UNTIL) else store)
     }
 
     private fun use(next: PurchaseService) {

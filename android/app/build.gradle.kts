@@ -29,6 +29,14 @@ android {
         // iOS REVENUECAT_PUBLIC_KEY. Empty: nothing can be bought and the paywall says Pro isn't available.
         buildConfigField("String", "REVENUECAT_ANDROID_KEY",
             "\"" + (System.getenv("REVENUECAT_ANDROID_KEY") ?: "").replace("\"", "") + "\"")
+        // Closed-test builds only (android-app input tester_pro, like iOS RP_TESTER_PRO / ROA-124): every install of
+        // this build gets Pro without the paywall until TESTER_PRO_UNTIL, 90 days after the build. Android can't tell a
+        // closed-test install from a store install, so such a build must never reach production; the end date limits
+        // the damage if one ever does (docs/android/PLAY_RELEASE.md, Tester Pro).
+        val testerPro = System.getenv("RP_TESTER_PRO") == "YES"
+        buildConfigField("boolean", "TESTER_PRO", testerPro.toString())
+        buildConfigField("long", "TESTER_PRO_UNTIL",
+            if (testerPro) "${System.currentTimeMillis() + 90L * 24 * 60 * 60 * 1000}L" else "0L")
     }
 
     // The upload key (Play App Signing re-signs for the store). Only from the environment: CI decodes the

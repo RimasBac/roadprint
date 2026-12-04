@@ -38,6 +38,11 @@ def upload_bundle(play: GooglePlay, edit: str, aab: Path) -> int:
         raise ApiError(error.code, redact(error.read().decode(errors="replace")[:300])) from None
 
 
+def is_tester_pro(aab: Path) -> bool:
+    """android-app builds with tester_pro on are named roadprint-<version>-<run>-testerpro.aab."""
+    return "testerpro" in aab.name.lower()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("aab", type=Path)
@@ -49,6 +54,8 @@ def main() -> int:
     if not args.aab.is_file():
         print(f"no such file: {args.aab}")
         return 1
+    if is_tester_pro(args.aab) and args.track == "internal":
+        print("note: a tester Pro build on internal hides the paywall from the license-tester purchase test")
     notes = args.notes or (DEFAULT_NOTES.read_text(encoding="utf-8").strip() if DEFAULT_NOTES.is_file() else "")
 
     play = GooglePlay.from_env()
@@ -62,6 +69,9 @@ def main() -> int:
         release = {"versionCodes": [str(code)], "status": "draft" if args.draft else "completed"}
         if args.name:
             release["name"] = args.name
+        if is_tester_pro(args.aab):
+            # Play Console offers "Promote release" to production; the name is the warning there.
+            release["name"] = f"{release.get('name') or code} TESTER PRO, never promote to production"[:50]
         if notes:
             release["releaseNotes"] = [{"language": "en-US", "text": notes[:500]}]
         http("PUT", f"{base}/{edit}/tracks/{args.track}", token=play.token(),
