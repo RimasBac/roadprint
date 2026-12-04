@@ -125,7 +125,8 @@ struct PaywallSheet: View {
                         badge: "Best value", identifier: "paywallYearly")
             }
             if let monthly {
-                planRow(monthly, title: "Monthly", detail: nil, badge: nil, identifier: "paywallMonthly")
+                planRow(monthly, title: "Monthly", detail: monthly.hasFreeTrial ? "7-day free trial" : nil,
+                        badge: nil, identifier: "paywallMonthly")
             }
         }
     }
@@ -190,8 +191,10 @@ struct PaywallSheet: View {
         if let chosen {
             // App Review 3.1.2: the price after the trial sits next to the buy button.
             Group {
-                if chosen.hasFreeTrial {
+                if chosen.hasFreeTrial && chosen.period == .yearly {
                     Text("Free for 7 days, then \(chosen.priceString) per year. Cancel anytime.")
+                } else if chosen.hasFreeTrial {
+                    Text("Free for 7 days, then \(chosen.priceString) per month. Cancel anytime.")
                 } else if chosen.period == .yearly {
                     Text("\(chosen.priceString) per year. Cancel anytime.")
                 } else {

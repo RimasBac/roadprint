@@ -11,7 +11,7 @@ Your trip log lives on your iPhone and syncs to your own private iCloud by defau
 Tap Start Trip before you roll and End Trip after you park. Recording can continue while your screen is locked.
 
 ROADPRINT PRO
-Pro adds the all-time map with filters and video trip cards. Choose a monthly or yearly auto-renewing subscription; the yearly plan starts with a 7-day free trial for new subscribers. Payment is charged to your Apple Account when you confirm the purchase. The subscription renews automatically unless it is cancelled at least 24 hours before the end of the current period. Manage or cancel it any time in your Apple Account settings.
+Pro adds the all-time map with filters and video trip cards. Choose a monthly or yearly auto-renewing subscription; both plans start with a 7-day free trial for new subscribers. Payment is charged to your Apple Account when you confirm the purchase. The subscription renews automatically unless it is cancelled at least 24 hours before the end of the current period. Manage or cancel it any time in your Apple Account settings.
 
 Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Privacy Policy: https://rimasbac.github.io/roadprint/privacy.html

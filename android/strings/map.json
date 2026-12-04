@@ -431,6 +431,10 @@
       "android": "Free for 7 days, then %1$s per year. Cancel anytime.",
       "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
     },
+    "paywall_terms_trial_monthly": {
+      "android": "Free for 7 days, then %1$s per month. Cancel anytime.",
+      "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
+    },
     "paywall_terms_yearly": {
       "android": "%1$s per year. Cancel anytime.",
       "why": "iOS PaywallSheet uses this text but it is not in App/Localizable.xcstrings yet; map it once it is"
