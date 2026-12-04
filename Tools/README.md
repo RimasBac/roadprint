@@ -135,6 +135,8 @@ Store setup and release scripts (same env vars; each prints what it did, never a
 python3 Tools/stores/play_subscriptions.py [--create]   # Play subscription pro: monthly, yearly, 7-day trial
 python3 Tools/stores/revenuecat_android.py [--create]   # RevenueCat Play Store app, products, entitlement, offering
 python3 Tools/stores/play_upload.py app.aab [--track internal|alpha|beta] [--draft]   # testing tracks only
+python3 Tools/stores/play_listing.py [--push --screenshots DIR]  # Play texts, icon, feature graphic, screenshots, contact
+python3 Tools/stores/asc_listing.py [--push]   # App Store version texts, subtitle, privacy URL, 6.9-inch screenshots
 ```
 
 `--create` only adds what is missing; nothing existing is changed or deleted. Production releases stay in Play Console.
