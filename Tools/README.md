@@ -132,11 +132,12 @@ python3 -m unittest discover -s Tools/stores -p 'test_*.py'   # offline tests
 Store setup and release scripts (same env vars; each prints what it did, never a key):
 
 ```sh
-python3 Tools/stores/play_subscriptions.py [--create]   # Play subscription pro: monthly, yearly, 7-day trial
+python3 Tools/stores/play_subscriptions.py [--create]   # Play subscription pro: monthly, yearly, 7-day trial on both
 python3 Tools/stores/revenuecat_android.py [--create]   # RevenueCat Play Store app, products, entitlement, offering
 python3 Tools/stores/play_upload.py app.aab [--track internal|alpha|beta] [--draft]   # testing tracks only
 python3 Tools/stores/play_listing.py [--push --screenshots DIR]  # Play texts, icon, feature graphic, screenshots, contact
 python3 Tools/stores/asc_listing.py [--push]   # App Store version texts, subtitle, privacy URL, 6.9-inch screenshots
+python3 Tools/stores/asc_intro_offers.py [--create monthly|yearly]   # App Store 7-day free trial per territory
 ```
 
 `--create` only adds what is missing; nothing existing is changed or deleted. Production releases stay in Play Console.
