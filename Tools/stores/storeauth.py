@@ -340,6 +340,10 @@ class RevenueCat:
         query = ("?" + urllib.parse.urlencode(params)) if params else ""
         return http("GET", REVENUECAT_API + path + query, token=self.api_key)
 
+    def send(self, method: str, path: str, body: dict | None = None) -> dict:
+        """POST / DELETE. Callers ask the board first for grants, refunds and deletions."""
+        return http(method, REVENUECAT_API + path, token=self.api_key, body=body)
+
     def list_all(self, path: str, params: dict | None = None, limit: int = 500) -> list[dict]:
         items: list[dict] = []
         page = self.get(path, params)
