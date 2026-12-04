@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The Google Play phone screenshots (docs/android/PLAY_RELEASE.md): 1080 × 1920 on a Nexus 5X emulator, from the
-# debug build with the sample trip, Pro switched on and a clean status bar (demo mode).
+# debug build with the sample trips, Pro switched on, dark mode (the Night theme, as the App Store screenshots)
+# and a clean status bar (demo mode).
 #   bash android/scripts/store-screenshots.sh <app-debug.apk> [out-dir]
 set -euo pipefail
 apk="$1"; out="${2:-store-screenshots}"
@@ -13,6 +14,8 @@ for p in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do
   adb shell pm grant "$pkg" "android.permission.$p" || true
 done
 adb shell wm size
+# Night theme, like the App Store screenshots and the store art.
+adb shell cmd uimode night yes
 # A tidy status bar: 9:41, full battery and signal, no notification icons.
 adb shell settings put global sysui_demo_allowed 1
 demo() { adb shell am broadcast -a com.android.systemui.demo -e command "$@" >/dev/null; }
@@ -47,8 +50,11 @@ tap_text "Print"
 shot 04-print 8
 tap_text "Done"
 sleep 2
+# The 22 sample trips on real US routes, so My map has many roads to light up.
+adb shell am start -W --ez rp.importSampleTrips true -n "$pkg/$activity" >/dev/null
+sleep 25
 adb shell am start -W --ez rp.pro true --es rp.tab map -n "$pkg/$activity" >/dev/null
-shot 05-my-map 10
+shot 05-my-map 12
 adb shell am start -W --es rp.tab drive -n "$pkg/$activity" >/dev/null
 shot 06-drive 4
 adb shell am start -W --es rp.tab you -n "$pkg/$activity" >/dev/null
