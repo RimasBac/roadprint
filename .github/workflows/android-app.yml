@@ -127,6 +127,8 @@ jobs:
           mkdir -p android/app/src/main/jniLibs android/app/src/debug/sampleAssets
           cp -R out/jniLibs/* android/app/src/main/jniLibs/
           cp RoadPrintCore/Tests/RoadPrintCoreTests/Fixtures/i80-slc-sac.gpx android/app/src/debug/sampleAssets/
+          # 22 trips on real US routes for the store screenshots' My map (debug only).
+          python3 Tools/fixtures/make-sample-trips.py android/app/src/debug/sampleAssets/sample-trips.gpx
           cat out/libs-arm64-v8a.txt
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:

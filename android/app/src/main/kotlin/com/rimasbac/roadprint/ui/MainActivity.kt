@@ -50,7 +50,7 @@ sealed interface Route {
 class MainActivity : ComponentActivity() {
     private enum class Tab { Drive, Map, You }
 
-    /** Debug only (CI smoke test): `--ez rp.importSample true`, `--ez rp.previewSample true`, `--ez rp.pro true`, `--ez rp.fakeStore true`,
+    /** Debug only (CI smoke test): `--ez rp.importSample true`, `--ez rp.previewSample true`, `--ez rp.pro true`, `--ez rp.fakeStore true`, `--ez rp.importSampleTrips true`,
      *  `--es rp.tab drive|map|you|alltrips`. */
     private val debugOpen = mutableStateOf<String?>(null)
     private val debugTab = mutableStateOf<String?>(null)
@@ -210,6 +210,10 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra("rp.importSample", false) && Samples.available(this)) {
             CoreRepo.didCompleteFirstLaunch = true
             lifecycleScope.launch { runCatching { Samples.add(this@MainActivity) }.getOrNull()?.let { debugOpen.value = it } }
+        }
+        if (intent.getBooleanExtra("rp.importSampleTrips", false) && Samples.setAvailable(this)) {
+            CoreRepo.didCompleteFirstLaunch = true
+            lifecycleScope.launch { runCatching { Samples.addSet(this@MainActivity) } }
         }
         if (intent.getBooleanExtra("rp.previewSample", false) && Samples.available(this)) {
             lifecycleScope.launch { Samples.preview(this@MainActivity) }
