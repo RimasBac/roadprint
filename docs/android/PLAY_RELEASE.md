@@ -52,40 +52,84 @@ GitHub → Actions → **android-app** → Run workflow → branch `rp/android-p
 
 ## 5. App content (Policy → App content) [board]
 
-Play asks for these before most releases. The answers below fit this build.
+Play asks for these before closed testing and production. The answers fit release builds from main from version code 71 on: Pro is sold through RevenueCat, there is no login, no ads and no analytics, and Android backup is off (`allowBackup="false"`). Checked on 2026-12-04 against the merged manifest of version code 71: no `AD_ID` and no photo or media permissions (the Print card uses the system photo picker).
+
+Open each item in Play Console's list, answer as below, and press **Save**. Items that don't apply to the app (Photo and video permissions, background location) don't appear.
 
 | Form | Answer |
 |---|---|
-| **Privacy policy** | `https://rimasbac.github.io/roadprint/privacy.html`. Its Android section is on this branch (`docs/privacy.html`) and goes live when it reaches the published site |
-| **App access** | All functionality is available without special access. There is no login |
-| **Ads** | No, the app contains no ads |
-| **Content rating** | Category: *Utility, Productivity, Communication or Other*. Violence, sexuality, language, controlled substances, gambling: **No**. Users interact or share content in the app: **No** (sharing goes out through the system share sheet). Shares location with other users: **No**. Digital purchases: **Yes** (RoadPrint Pro subscription) |
-| **Target audience** | 18 and over. Not designed for children |
-| **News app** | No |
-| **Health / financial / government** | No |
+| **Privacy policy** | `https://rimasbac.github.io/roadprint/privacy.html` (live, with its Android section) |
+| **App access** | *All functionality in my app is available without any access restrictions*. There is no login. Pro is an ordinary subscription |
+| **Ads** | *No, my app does not contain ads* |
+| **Content rating** | See §5.1 |
+| **Target audience and content** | Age groups: tick **18 and over** only. *Could your app unintentionally appeal to children?* **No**. Leave the Teacher Approved programme unticked |
+| **News apps** | *My app is not a news app* |
 | **Data safety** | See §6 |
+| **Government apps** | *My app is not developed by or on behalf of a government* |
+| **Financial features** | *My app doesn't provide any financial features* (selling a subscription doesn't count) |
+| **Health apps** | Tick none: *My app does not have any health features* |
+| **Advertising ID** | *Does your app use advertising ID?* **No** |
 | **Foreground service permissions** | See §7 |
-| **Advertising ID** | The app does not use an advertising ID |
+
+### 5.1 Content rating questionnaire (IARC)
+
+1. **Email**: the project's contact address (`roadprint.info@gmail.com`).
+2. **Category**: *All other app types* (Utility, Productivity, Communication or Other). Not a game.
+3. Answer **No** to every content question: violence, blood, fear, sexuality, nudity, language, controlled substances, crude humour, gambling and simulated gambling, hate symbols.
+4. Miscellaneous:
+   - *Does the app allow users to interact or exchange content with each other?* **No**. Share cards leave through the system share sheet, outside the app.
+   - *Does the app share the user's current physical location with other users?* **No**. Nothing is sent to other users. A card the driver chooses to share shows a past, end-trimmed route, not their live position.
+   - *Does the app allow users to purchase digital goods?* **Yes** (RoadPrint Pro).
+   - *Is the app a web browser or search engine?* **No**.
+   - *Is the app primarily a news or educational product?* **No**.
+5. **Save** → **Calculate rating** → **Submit**. Expect *Everyone* / PEGI 3 / USK 0, with "In-app purchases".
 
 ## 6. Data safety answers [board submits]
 
-- **Does your app collect or share any of the required user data types?** Yes, for one type:
-  - **Location → Approximate location**: *Collected*: yes. *Shared*: no. *Processed ephemerally*: yes. *Required or optional*: optional (only when the user makes a Terrain card). *Purpose*: App functionality. Why: the Terrain card downloads elevation tiles for the trip's area from the AWS Terrain Tiles dataset (ADR 0006). The tile coordinates show the general region, never the route, and no identifier is sent.
-  - **Precise location**: not collected. It is processed on the phone only and never leaves it, except in files the user exports or shares themselves.
-  - Nothing else: no personal info, financial info, health, messages, photos (a photo picked for the Print card stays on the phone), contacts, app activity, web history, device IDs, crash logs or diagnostics.
-- **Is all user data encrypted in transit?** Yes (HTTPS).
-- **Do you provide a way for users to request that their data is deleted?** Yes: You → About and privacy → Delete all data, and deleting the app. There are no accounts.
-- **Independent security review**: No.
+The form follows Google's definitions: data counts as *collected* when it leaves the phone. It is *shared* only when it goes to a third party that isn't working for us, and a transfer the user starts and expects doesn't count. What stays on the phone isn't declared.
 
-Pro is sold, so also declare: **Financial info → Purchase history** and **App activity / Device or other IDs → an app-scoped user ID**, both *Collected*, *not shared*, purpose *App functionality*, processed by RevenueCat to check the subscription (follow RevenueCat's Data safety guide).
+**Step 1, Overview**: Next.
+
+**Step 2, Data collection and security**
+
+| Question | Answer |
+|---|---|
+| Does your app collect or share any of the required user data types? | **Yes** |
+| Is all of the user data collected by your app encrypted in transit? | **Yes** (HTTPS: RevenueCat and the tile host) |
+| Which methods of account creation does your app support? | **My app does not allow users to create an account** |
+| Do you provide a way for users to request that their data is deleted? | **Yes**. Trips: You → About and privacy → Delete all data. Purchase data held by RevenueCat: email the contact address and we delete the customer in RevenueCat |
+| Has your app undergone an independent security review? | **No** (leave unticked) |
+
+**Step 3, Data types**: tick exactly three:
+
+- **Location → Approximate location**
+- **Financial info → Purchase history**
+- **Device or other IDs**
+
+Leave everything else unticked. That includes **Precise location** (GPS points are processed and stored only on the phone), Photos (a Print card photo stays on the phone), Files and docs (exports go only where the user sends them), App activity, App info and performance (no analytics or crash SDK), Personal info, Messages, Contacts, Calendar, Health and fitness, Web browsing and Audio.
+
+**Step 4, Data usage and handling**: for each ticked type:
+
+| | Approximate location | Purchase history | Device or other IDs |
+|---|---|---|---|
+| Collected / shared | **Collected**. Not shared | **Collected**. Not shared | **Collected**. Not shared |
+| Processed ephemerally? | **Yes** | **No** | **No** |
+| Required or optional? | **Users can choose** (only when they make a Terrain card) | **Required** | **Required** |
+| Purposes | **App functionality** | **App functionality**, **Analytics** | **App functionality** |
+| Why | The Terrain card downloads public elevation tiles for the card's area from the AWS Terrain Tiles dataset (ADR 0006). The tile coordinates reveal the general region, never the route, and no identifier is sent | RevenueCat (our service provider) checks whether Pro is active. RevenueCat's own Data safety guide lists Purchase history with these purposes | RevenueCat creates an anonymous app-install ID to link purchases to the install. RevenueCat lists this type as optional for apps without ad identifiers. We declare it because the privacy policy names this ID |
+
+**Step 5, Preview**: check that the summary shows the three types, *No data shared with third parties*, *Data is encrypted in transit* and *You can request that data be deleted*. Then **Submit**.
+
+Keep this in step with `docs/privacy.html`. If a new network feature or SDK is added, update both.
 
 ## 7. Foreground service declaration [board submits]
 
-Play Console asks why the app uses `FOREGROUND_SERVICE_LOCATION`.
+Play Console asks why the app uses `FOREGROUND_SERVICE_LOCATION` (the only foreground service type in the manifest).
 
-- **Task**: *Navigation / location tracking started by the user*.
+- **Task**: the option for location tracking or navigation that the user starts. If the list has nothing closer, choose *Other* and rely on the description.
 - **Description**: "RoadPrint records the route of a drive. The driver taps Start Trip before driving, and the app records GPS positions through a foreground service of type location until they tap End Trip, including while the screen is locked. A notification shows that a trip is being recorded for the whole time. The app asks for location only while in use and does not request background location."
-- **Video** (required): a 30–60 second screen recording on a phone. Tap Start Trip, lock the screen, show the "Recording" notification, unlock, tap End Trip, and show the trip summary. Upload it to YouTube as *unlisted* and paste the link.
+- **Impact if deferred or interrupted**: "The drive would have gaps or be lost. GPS points must be captured continuously while the trip is recording."
+- **Video** (required): a 30–60 second screen recording on a phone. Tap Start Trip, lock the screen, show the "Recording" notification, unlock, tap End Trip and show the trip summary. Upload it to YouTube as *unlisted* and paste the link.
 
 ## 8. Store listing (Grow → Store presence → Main store listing) [board]
 

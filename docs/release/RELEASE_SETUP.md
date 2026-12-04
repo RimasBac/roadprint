@@ -161,9 +161,9 @@ Required for personal accounts created after 13 Nov 2023 before production acces
 4. Recruit 15–20 to keep a margin; the beta channel (plan §12) is the source.
 
 ### C7. App content (policy forms) [agents draft, board submits]
-Answers are in PLAY_STORE.md §5. The board goes through **Policy → App content** and fills:
-1. Privacy policy: `https://rimasbac.github.io/roadprint/privacy.html` (needs its Android section first).
-2. **Data safety** (from the agents' draft `docs/android/data-safety.md`): location processed and stored on device; RevenueCat purchase history + app user ID; encrypted in transit; deletion in app.
+Field-by-field answers are in [docs/android/PLAY_RELEASE.md](../android/PLAY_RELEASE.md) §5–7 (background in PLAY_STORE.md §5). The board goes through **Policy → App content** and fills:
+1. Privacy policy: `https://rimasbac.github.io/roadprint/privacy.html` (live, with its Android section).
+2. **Data safety** (PLAY_RELEASE.md §6): location processed and stored on device; RevenueCat purchase history + app user ID; encrypted in transit; deletion in app.
 3. **Foreground service** (`location` type): description + **video** of Start Trip and the ongoing notification.
 4. Ads: none. Target audience: 18+. Content rating (IARC questionnaire). Account deletion: no accounts. News/health/government/financial: no.
 5. Do not declare background location (PLAY_STORE.md §5).
