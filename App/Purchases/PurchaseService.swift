@@ -62,7 +62,7 @@ struct FakePurchaseService: PurchaseService {
     func entitlementUpdates() -> AsyncStream<Entitlement> { AsyncStream { $0.finish() } }
     func offers() async throws -> [PurchaseOffer] {
         [PurchaseOffer(id: PurchaseProducts.yearlyID, period: .yearly, priceString: "$39.99", hasFreeTrial: true),
-         PurchaseOffer(id: PurchaseProducts.monthlyID, period: .monthly, priceString: "$4.99", hasFreeTrial: false)]
+         PurchaseOffer(id: PurchaseProducts.monthlyID, period: .monthly, priceString: "$4.99", hasFreeTrial: true)]
     }
     func purchase(_ offer: PurchaseOffer) async throws -> Entitlement? {
         UserDefaults.standard.set(true, forKey: Self.purchasedKey)

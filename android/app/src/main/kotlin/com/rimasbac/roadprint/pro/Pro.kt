@@ -47,7 +47,7 @@ class FakePurchaseService : PurchaseService {
     override suspend fun isPro() = false
     override suspend fun offers() = listOf(
         PurchaseOffer("\$rc_annual", PurchaseOffer.Period.YEARLY, "\$39.99", hasFreeTrial = true),
-        PurchaseOffer("\$rc_monthly", PurchaseOffer.Period.MONTHLY, "\$4.99", hasFreeTrial = false),
+        PurchaseOffer("\$rc_monthly", PurchaseOffer.Period.MONTHLY, "\$4.99", hasFreeTrial = true),
     )
     override suspend fun purchase(activity: Activity, offer: PurchaseOffer): Boolean? { bought = true; return true }
     override suspend fun restore() = bought

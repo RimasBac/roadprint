@@ -6,7 +6,7 @@
 
 The subscription is product `pro` with base plans `monthly` (P1M, USD 4.99) and `yearly` (P1Y, USD 39.99),
 each priced in every Play region from Google's conversion of the USD price (plan §8, Q15), and a 7-day free
-trial offer on `yearly` for new subscribers. Existing products, plans and offers are never changed or deleted:
+trial offer on both plans for new subscribers (board, 2026-12-04). Existing products, plans and offers are never changed or deleted:
 prices are a board decision, so a change goes through Play Console or a new, reviewed run.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from storeauth import PLAY_API, ApiError, GooglePlay, http  # noqa: E402
 
 PRODUCT = "pro"
 PLANS = {"monthly": ("P1M", 4, 990_000_000), "yearly": ("P1Y", 39, 990_000_000)}
-TRIAL_PLAN, TRIAL_OFFER = "yearly", "free-trial-7d"
+TRIAL_PLANS, TRIAL_OFFER = ("yearly", "monthly"), "free-trial-7d"
 LISTING = {
     "languageCode": "en-US",
     "title": "RoadPrint Pro",
@@ -62,12 +62,15 @@ def show(play: Play) -> dict | None:
         usd = next((r["price"] for r in bp.get("regionalConfigs", []) if r["regionCode"] == "US"), None)
         price = f"{usd['units']}.{int(usd.get('nanos', 0)) // 10_000_000:02d} {usd['currencyCode']}" if usd else "?"
         print(f"  base plan {bp['basePlanId']}: {bp.get('state')}, US {price}, {len(bp.get('regionalConfigs', []))} regions")
-    try:
-        offers = play.call("GET", f"/subscriptions/{PRODUCT}/basePlans/{TRIAL_PLAN}/offers").get("subscriptionOffers", [])
-        for o in offers:
-            print(f"  offer {o['offerId']} on {TRIAL_PLAN}: {o.get('state')}, phases {[p.get('duration') for p in o.get('phases', [])]}")
-    except ApiError as e:
-        print(f"  offers: {e}")
+    for plan in TRIAL_PLANS:
+        try:
+            offers = play.call("GET", f"/subscriptions/{PRODUCT}/basePlans/{plan}/offers").get("subscriptionOffers", [])
+            for o in offers:
+                print(f"  offer {o['offerId']} on {plan}: {o.get('state')}, phases {[p.get('duration') for p in o.get('phases', [])]}")
+            if not offers:
+                print(f"  offers on {plan}: none")
+        except ApiError as e:
+            print(f"  offers on {plan}: {e}")
     return sub
 
 
@@ -101,13 +104,20 @@ def create(play: Play) -> None:
             play.call("POST", f"/subscriptions/{PRODUCT}/basePlans/{bp['basePlanId']}:activate",
                       {"packageName": play.gp.package_name, "productId": PRODUCT, "basePlanId": bp["basePlanId"]})
             print(f"activated base plan {bp['basePlanId']}")
-    offers = play.call("GET", f"/subscriptions/{PRODUCT}/basePlans/{TRIAL_PLAN}/offers").get("subscriptionOffers", [])
+    for plan in TRIAL_PLANS:
+        add_trial(play, sub, plan)
+    print("---")
+    show(play)
+
+
+def add_trial(play: Play, sub: dict, plan: str) -> None:
+    offers = play.call("GET", f"/subscriptions/{PRODUCT}/basePlans/{plan}/offers").get("subscriptionOffers", [])
     offer = next((o for o in offers if o["offerId"] == TRIAL_OFFER), None)
     if offer is None:
-        regions = [r["regionCode"] for bp in sub["basePlans"] if bp["basePlanId"] == TRIAL_PLAN for r in bp["regionalConfigs"]]
-        version = convert(play, *PLANS[TRIAL_PLAN][1:]).get("regionVersion", {}).get("version")
-        offer = play.call("POST", f"/subscriptions/{PRODUCT}/basePlans/{TRIAL_PLAN}/offers", {
-            "packageName": play.gp.package_name, "productId": PRODUCT, "basePlanId": TRIAL_PLAN, "offerId": TRIAL_OFFER,
+        regions = [r["regionCode"] for bp in sub["basePlans"] if bp["basePlanId"] == plan for r in bp["regionalConfigs"]]
+        version = convert(play, *PLANS[plan][1:]).get("regionVersion", {}).get("version")
+        offer = play.call("POST", f"/subscriptions/{PRODUCT}/basePlans/{plan}/offers", {
+            "packageName": play.gp.package_name, "productId": PRODUCT, "basePlanId": plan, "offerId": TRIAL_OFFER,
             "phases": [{"recurrenceCount": 1, "duration": "P1W",
                         "regionalConfigs": [{"regionCode": c, "free": {}} for c in regions],
                         "otherRegionsConfig": {"free": {}}}],
@@ -116,13 +126,11 @@ def create(play: Play) -> None:
             "regionalConfigs": [{"regionCode": c, "newSubscriberAvailability": True} for c in regions],
             "otherRegionsConfig": {"otherRegionsNewSubscriberAvailability": True},
         }, offerId=TRIAL_OFFER, **{"regionsVersion.version": version})
-        print(f"created offer {TRIAL_OFFER} on {TRIAL_PLAN}")
+        print(f"created offer {TRIAL_OFFER} on {plan}")
     if offer.get("state") != "ACTIVE":
-        play.call("POST", f"/subscriptions/{PRODUCT}/basePlans/{TRIAL_PLAN}/offers/{TRIAL_OFFER}:activate",
-                  {"packageName": play.gp.package_name, "productId": PRODUCT, "basePlanId": TRIAL_PLAN, "offerId": TRIAL_OFFER})
-        print(f"activated offer {TRIAL_OFFER}")
-    print("---")
-    show(play)
+        play.call("POST", f"/subscriptions/{PRODUCT}/basePlans/{plan}/offers/{TRIAL_OFFER}:activate",
+                  {"packageName": play.gp.package_name, "productId": PRODUCT, "basePlanId": plan, "offerId": TRIAL_OFFER})
+        print(f"activated offer {TRIAL_OFFER} on {plan}")
 
 
 def main() -> int:

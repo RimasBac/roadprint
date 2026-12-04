@@ -147,7 +147,8 @@ private fun PaywallContent(onDismiss: () -> Unit) {
                                 tag = "paywallYearly") { selected = it.period }
                         }
                         monthly?.let {
-                            PlanRow(it, stringResource(R.string.plan_monthly), detail = null, badge = null,
+                            PlanRow(it, stringResource(R.string.plan_monthly),
+                                detail = if (it.hasFreeTrial) stringResource(R.string.plan_free_trial) else null, badge = null,
                                 selected = chosen?.id == it.id, tag = "paywallMonthly") { selected = it.period }
                         }
                     }
@@ -162,7 +163,9 @@ private fun PaywallContent(onDismiss: () -> Unit) {
                     chosen?.let { offer ->
                         // Google Play (as App Review 3.1.2): the price after the trial sits next to the buy button.
                         val terms = when {
-                            offer.hasFreeTrial -> stringResource(R.string.paywall_terms_trial, offer.price)
+                            offer.hasFreeTrial && offer.period == PurchaseOffer.Period.YEARLY ->
+                                stringResource(R.string.paywall_terms_trial, offer.price)
+                            offer.hasFreeTrial -> stringResource(R.string.paywall_terms_trial_monthly, offer.price)
                             offer.period == PurchaseOffer.Period.YEARLY -> stringResource(R.string.paywall_terms_yearly, offer.price)
                             else -> stringResource(R.string.paywall_terms_monthly, offer.price)
                         }

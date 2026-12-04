@@ -145,6 +145,7 @@
     <string name="plan_price_month">%1$s / month</string>
     <string name="paywall_start_trial">Start 7-day free trial</string>
     <string name="paywall_terms_trial">Free for 7 days, then %1$s per year. Cancel anytime.</string>
+    <string name="paywall_terms_trial_monthly">Free for 7 days, then %1$s per month. Cancel anytime.</string>
     <string name="paywall_terms_yearly">%1$s per year. Cancel anytime.</string>
     <string name="paywall_terms_monthly">%1$s per month. Cancel anytime.</string>
     <string name="paywall_loading">Loading prices…</string>

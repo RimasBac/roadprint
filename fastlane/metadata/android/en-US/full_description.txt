@@ -11,7 +11,7 @@ Your trip log lives on your phone. Export all trips as GPX and JSON whenever you
 Tap Start Trip before you roll and End Trip after you park. Recording continues while your screen is locked, with a notification showing that a trip is being recorded.
 
 ROADPRINT PRO
-Pro adds the all-time map with filters, video trip cards that draw the route, and the Terrain card: your run across the land in 3D. Pro is an optional subscription, monthly or yearly with a 7-day free trial on yearly, billed by Google Play. Cancel any time in Google Play. A subscription bought on iPhone does not unlock Pro on Android.
+Pro adds the all-time map with filters, video trip cards that draw the route, and the Terrain card: your run across the land in 3D. Pro is an optional subscription, monthly or yearly, each starting with a 7-day free trial for new subscribers, billed by Google Play. Cancel any time in Google Play. A subscription bought on iPhone does not unlock Pro on Android.
 
 Never use your phone while driving.
 
