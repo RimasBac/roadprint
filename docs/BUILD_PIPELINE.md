@@ -112,6 +112,8 @@ gh workflow run testflight-status -f build_numbers=N
 TestFlight testers get Pro without the paywall (only in Apple's sandbox; App Store installs are
 never affected). App Review also runs in the sandbox, so the build submitted for review must be
 made with `gh workflow run testflight --ref main -f tester_pro=false` or from a `v*` tag push.
+Android has the same switch, off by default: `android-app` with `-f release=true -f tester_pro=true` builds a
+closed-testing AAB with Pro free for 90 days. It can never go to production ([PLAY_RELEASE.md](android/PLAY_RELEASE.md) §8b).
 
 `testflight`: match read-only → XcodeGen → signed archive → upload without waiting
 for Apple processing. `testflight-distribute` and `testflight-status` run on Linux.

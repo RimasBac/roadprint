@@ -149,6 +149,15 @@ Everything is in `fastlane/metadata/android/en-US/`:
 
 Internal testing works without a finished listing. Closed testing and production need it.
 
+## 8b. Tester Pro (closed testing) [board decides, agents build]
+
+Closed testers get Pro free, like TestFlight testers on iOS (ROA-124). Board decision, 2026-12-04.
+
+- **Build:** `gh workflow run android-app --ref main -f release=true -f tester_pro=true`. The AAB is named `roadprint-1.0.0-<run>-testerpro.aab`. Every install of it has Pro without the paywall, for 90 days from the build, and nothing is bought through Google Play. Testers who aren't license testers would otherwise be charged real money.
+- **Upload:** `python3 Tools/stores/play_upload.py roadprint-1.0.0-<run>-testerpro.aab --track alpha`. The release name then says *TESTER PRO, never promote to production*.
+- **Never promote a tester Pro release to production.** Unlike iOS, Android can't tell a closed-test install from a store install, so the build flag alone decides. For production, build a fresh AAB without `tester_pro` (it is off by default) and upload that. The 90-day end date only limits the damage if one slips through.
+- **Purchase tests** (license testers) need a build without `tester_pro`, such as version code 71 on the internal track. A tester who is on both tracks gets the higher version code.
+
 ## 9. Then
 
 - **Closed testing**: a personal account needs 12 testers opted in for 14 days in a row before it can apply for production ([PLAY_STORE.md](PLAY_STORE.md) §1). Start it as soon as the internal build works on your phone.
