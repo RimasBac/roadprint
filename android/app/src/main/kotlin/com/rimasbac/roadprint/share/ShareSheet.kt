@@ -126,6 +126,8 @@ private val styles = listOf(
 private class PrintState {
     var backdrop by mutableStateOf(PrintBackdrop.NightSky)
     var photo by mutableStateOf<android.graphics.Bitmap?>(null)
+    /** The driver's video behind the card (its first frame is `photo`); null for a still photo. */
+    var video by mutableStateOf<android.net.Uri?>(null)
     var hideElevation by mutableStateOf(false)
     val hiddenStats = androidx.compose.runtime.mutableStateListOf<String>()
     /** The layout for the current ink and details, and the preview picture (and whether it is the Clear sticker). */
@@ -240,7 +242,10 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
     }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
-            withContext(Dispatchers.IO) { PrintAssets.photo(context, uri) }?.let { print.photo = it; print.backdrop = PrintBackdrop.Photo }
+            // A video: the card goes over every frame; its first frame is the preview and picks the ink.
+            val isVideo = context.contentResolver.getType(uri)?.startsWith("video/") == true
+            val picture = withContext(Dispatchers.IO) { if (isVideo) PrintVideo.firstFrame(context, uri) else PrintAssets.photo(context, uri) }
+            picture?.let { print.photo = it; print.video = if (isVideo) uri else null; print.backdrop = PrintBackdrop.Photo }
         }
     }
 
@@ -267,7 +272,7 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
                 TerrainActions(terrain, pro)
             } else if (style == "print") {
                 BackdropRow(print.backdrop, hasPhoto = print.photo != null) { b ->
-                    if (b == PrintBackdrop.Photo) photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    if (b == PrintBackdrop.Photo) photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                     else print.backdrop = b
                 }
                 // Details (disabled until the card is laid out), then Share, or a spinner while it is made.
@@ -275,11 +280,15 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
                     DetailsMenu(context, printCard, print, enabled = print.layout != null, Modifier.weight(1f))
                     val layout = print.layout
                     if (layout == null || print.preparing) SpinnerSlot(Modifier.weight(1f))
-                    else PrimaryButton(stringResource(if (print.backdrop == PrintBackdrop.Clear) R.string.share_sticker else R.string.share),
+                    else PrimaryButton(stringResource(when {
+                        sharing && print.video != null && print.backdrop == PrintBackdrop.Photo -> R.string.making_video
+                        print.backdrop == PrintBackdrop.Clear -> R.string.share_sticker
+                        else -> R.string.share
+                    }),
                         Modifier.weight(1f), enabled = !sharing) {
                         sharing = true
                         scope.launch {
-                            runCatching { sharePrint(context, layout, printCard?.mainRoad, print.backdrop, print.photo) }
+                            runCatching { sharePrint(context, layout, printCard?.mainRoad, print.backdrop, print.photo, print.video) }
                             sharing = false
                         }
                     }
@@ -580,8 +589,16 @@ private fun DetailToggle(label: String, shown: Boolean, onToggle: () -> Unit) {
         modifier = Modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(shown) })
 }
 
-/** The Print PNG: opaque over the backdrop, or a transparent sticker for Clear (preview "RoadPrint trip card"). */
-private suspend fun sharePrint(context: Context, layout: PrintLayoutResponse, road: MainRoad?, backdrop: PrintBackdrop, photo: android.graphics.Bitmap?) {
+/** The Print PNG: opaque over the backdrop, or a transparent sticker for Clear (preview "RoadPrint trip card"); over
+ *  the driver's video, an MP4 of the card on every frame. */
+private suspend fun sharePrint(context: Context, layout: PrintLayoutResponse, road: MainRoad?, backdrop: PrintBackdrop, photo: android.graphics.Bitmap?,
+                               video: android.net.Uri? = null) {
+    if (backdrop == PrintBackdrop.Photo && video != null) {
+        val overlay = withContext(Dispatchers.Default) { PrintCardArt.render(context, layout, road, null) }
+        val movie = PrintVideo.export(context, video, overlay)
+        CardFiles.share(context, movie, "video/mp4", context.getString(R.string.share_video_preview))
+        return
+    }
     val file = withContext(Dispatchers.Default) {
         val bitmap = PrintCardArt.render(context, layout, road, PrintAssets.backdrop(context, backdrop, photo))
         File(CardFiles.dir(context), "RoadPrint-print-${backdrop.id}.png").also { f -> f.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }

@@ -2592,18 +2592,6 @@
         }
       }
     },
-    "Your photo": {
-      "comment": "Share sheet, Print: put the card on one of your photos.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your photo"
-          }
-        }
-      }
-    },
     "Clear": {
       "comment": "Share sheet, Print: no backdrop; share a transparent sticker.",
       "extractionState": "manual",
@@ -2888,6 +2876,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Road sign"
+          }
+        }
+      }
+    },
+    "Photo or video": {
+      "comment": "Share sheet, Print: put the card on one of your photos or videos.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo or video"
           }
         }
       }

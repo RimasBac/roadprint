@@ -141,6 +141,12 @@ dependencies {
     // Decodes the core's JSON into typed classes (core/contract) and fails on any field the two sides disagree on
     // (ADR 0009 §3.2); JetBrains, Apache 2.0, the official Kotlin serialization runtime.
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+    // The Print card over the driver's own video (share/PrintVideo.kt): decode, crop to 1080 × 1920, overlay the card on
+    // every frame, keep the sound, encode H.264. AndroidX Media3 (Google, Apache 2.0); MediaCodec by hand would mean a
+    // GL compositor, rotation and audio muxing of our own (iOS uses AVFoundation for the same).
+    implementation("androidx.media3:media3-transformer:1.6.1")
+    implementation("androidx.media3:media3-effect:1.6.1")
+    implementation("androidx.media3:media3-common:1.6.1")
 
     // Pro through Google Play Billing (AGENTS.md §7.4: RevenueCat entitlements, pre-approved; MIT). The same
     // RevenueCat project as iOS, entitlement "pro" (docs/pro.md, docs/release/RELEASE_SETUP.md part B).
