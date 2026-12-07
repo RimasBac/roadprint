@@ -84,6 +84,7 @@ private func onPlainThread<T: Sendable>(_ body: @escaping @Sendable () throws ->
         out.append(("myMap.pro", try core.myMap(unit: "km", filter: Data(#"{"period":"allTime","road":"I-80"}"#.utf8), pro: true,
                                                width: 360, timeZone: "UTC")))
         out.append(("myMapCard.pro", try core.myMapCard(unit: "mi", filter: Data("{}".utf8), pro: true, timeZone: "UTC")))
+        out.append(("yearCard.2026", try core.yearCard(unit: "mi", year: 2026, scene: true, timeZone: "UTC")))
         let strings = #"{"from":"Utah","to":"California","date":"Monday, June 1","wordmark":"RoadPrint","startLabel":"Salt Lake City area","endLabel":"Sacramento area","distanceValue":"644","distanceUnit":"MILES","stats":[["Moving time","10h 22m"],["states","3"]],"elevationKicker":"Elevation","summitLabel":"Highest point · 7,228 ft","signAspect":1.0}"#
         out.append(("printLayout.light", try core.printLayout(id: id, strings: Data(strings.utf8), ink: "light", hideElevation: false,
                                                               hiddenStats: [], timeZone: "UTC", measurer: FixedAdvance())))

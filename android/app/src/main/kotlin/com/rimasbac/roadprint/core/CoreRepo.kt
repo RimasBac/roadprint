@@ -20,6 +20,7 @@ import com.rimasbac.roadprint.core.contract.TerrainPlanResponse
 import com.rimasbac.roadprint.core.contract.TripDetailDisplay
 import com.rimasbac.roadprint.core.contract.TripIdResponse
 import com.rimasbac.roadprint.core.contract.TripRowDisplay
+import com.rimasbac.roadprint.core.contract.YearCardDisplay
 import com.rimasbac.roadprint.core.contract.raw
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -247,6 +248,17 @@ object CoreRepo {
         val unit = unit()
         return call { Contract.decode<MyMapCardDisplay>(Core.myMapCard(unit, filter.toByteArray(), pro, java.util.TimeZone.getDefault().id)) }
     }
+
+    /** The core's `YearCardDisplay`: `year` 0 for this season (Dec–Jan); `scene` false for a cheap "is it offered?". */
+    suspend fun yearCard(year: Int, scene: Boolean): YearCardDisplay {
+        val unit = unit()
+        return call { Contract.decode<YearCardDisplay>(Core.yearCard(unit, year, scene, java.util.TimeZone.getDefault().id)) }
+    }
+
+    /** The year whose Year Card banner the driver closed (0: none). */
+    var yearCardDismissedYear: Int
+        get() = prefs.getInt("yearCardDismissedYear", 0)
+        set(value) = prefs.edit().putInt("yearCardDismissedYear", value).apply()
 
     /** The core's Print card layout for `ink` ("light"/"dark"). `strings` as PrintCardContent.strings builds it. */
     suspend fun printLayout(id: String, strings: String, ink: String, hideElevation: Boolean, hiddenStats: List<String>): PrintLayoutResponse = call {

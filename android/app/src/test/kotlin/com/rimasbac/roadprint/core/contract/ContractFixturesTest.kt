@@ -32,6 +32,7 @@ class ContractFixturesTest {
         "myMap.free" to serializer<MyMapDisplay>(),
         "myMap.pro" to serializer<MyMapDisplay>(),
         "myMapCard.pro" to serializer<MyMapCardDisplay>(),
+        "yearCard.2026" to serializer<YearCardDisplay>(),
         "printLayout.light" to serializer<PrintLayoutResponse>(),
         "terrainPlan" to serializer<TerrainPlanResponse>(),
         "exportNames" to serializer<ExportNamesResponse>(),

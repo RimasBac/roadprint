@@ -93,13 +93,14 @@ internal object CardFiles {
     }
 
     /** Opens the system share sheet with `file` (iOS ShareLink); `title` is the preview's title. */
-    fun share(context: Context, file: File, mime: String, title: String) {
+    fun share(context: Context, file: File, mime: String, title: String, text: String? = null) {
         shared = file
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_TITLE, title)
+            text?.let { putExtra(Intent.EXTRA_TEXT, it) }
             clipData = ClipData.newUri(context.contentResolver, title, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

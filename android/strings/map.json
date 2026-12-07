@@ -541,6 +541,40 @@
     "share_map_preview": {
       "ios": "RoadPrint map"
     },
+    "// 7b": "Year card",
+    "year_card_title": {
+      "ios": "Your %@ year card"
+    },
+    "year_card_my_road": {
+      "ios": "My road"
+    },
+    "year_card_tracked_since": {
+      "ios": "Tracked in RoadPrint · since %@"
+    },
+    "year_card_highest": {
+      "ios": "Highest point · %@"
+    },
+    "year_card_highest_named": {
+      "ios": "Highest point · %@ · %@"
+    },
+    "year_card_too_few": {
+      "ios": "Your %@ year card needs at least 3 trips from %@."
+    },
+    "year_card_show_map": {
+      "ios": "Show map"
+    },
+    "year_card_map_note": {
+      "ios": "Your map shows the roads you drive. Check your company's social media rules."
+    },
+    "year_card_made_with": {
+      "ios": "Made with RoadPrint"
+    },
+    "year_card_banner_title": {
+      "ios": "Your %@ on the road"
+    },
+    "year_card_banner_action": {
+      "ios": "Make your year card"
+    },
     "format": {
       "ios": "Format"
     },

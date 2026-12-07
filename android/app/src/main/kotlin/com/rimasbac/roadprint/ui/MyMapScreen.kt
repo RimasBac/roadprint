@@ -119,6 +119,11 @@ fun MyMapScreen() {
     var unit by remember { mutableStateOf("km") }
     var paywall by remember { mutableStateOf(false) }
     var share by remember { mutableStateOf(false) }
+    var offeredYear by remember { mutableStateOf(0) }
+    var yearCardOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(changed) {
+        offeredYear = runCatching { CoreRepo.yearCard(0, scene = false) }.getOrNull()?.takeIf { it.offered }?.year ?: 0
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val mapWidth = maxWidth.value.toDouble()
@@ -132,6 +137,7 @@ fun MyMapScreen() {
         ) {
             val d = display
             Header(d, onShare = { share = true })
+            if (offeredYear != 0) SecondaryButton(stringResource(R.string.year_card_title, offeredYear.toString())) { yearCardOpen = true }
             when (d?.state) {
                 null -> {}
                 MyMapDisplay.State.EMPTY -> TokenText(stringResource(R.string.map_empty), Tokens.Type.body, p.textSecondary)
@@ -145,6 +151,7 @@ fun MyMapScreen() {
     }
     if (paywall) com.rimasbac.roadprint.pro.Paywall { paywall = false }
     if (share) MyMapShareSheet(filter.json(), pro, subtitle(display)) { share = false }
+    if (yearCardOpen && offeredYear != 0) com.rimasbac.roadprint.share.YearCardSheet(offeredYear) { yearCardOpen = false }
 }
 
 @Composable

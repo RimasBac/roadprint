@@ -79,6 +79,9 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
     val changed by CoreRepo.tripsChanged.collectAsState()
     var rows by remember { mutableStateOf<List<TripRow>?>(null) }
     var overview by remember { mutableStateOf<Overview?>(null) }
+    var offeredYear by remember { mutableStateOf(0) }
+    var dismissedYear by remember { mutableStateOf(CoreRepo.yearCardDismissedYear) }
+    var yearCardOpen by remember { mutableStateOf(false) }
     var unit by remember { mutableStateOf("km") }
     var alert by remember { mutableStateOf<LocationAlert?>(null) }
     var located by remember { mutableStateOf(hasAnyLocation(context)) }
@@ -89,6 +92,7 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
         unit = CoreRepo.unit()
         rows = runCatching { CoreRepo.list() }.getOrDefault(emptyList())
         overview = runCatching { CoreRepo.overview() }.getOrNull()
+        offeredYear = runCatching { CoreRepo.yearCard(0, scene = false) }.getOrNull()?.takeIf { it.offered }?.year ?: 0
     }
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -148,6 +152,12 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
                                 TripRowCard(list.first(), unit) { onOpenTrip(list.first().id) }
                             }
                         }
+                        if (offeredYear != 0 && dismissedYear != offeredYear) {
+                            com.rimasbac.roadprint.share.YearCardBanner(offeredYear, onOpen = { yearCardOpen = true }, onClose = {
+                                CoreRepo.yearCardDismissedYear = offeredYear
+                                dismissedYear = offeredYear
+                            })
+                        }
                         overview?.let {
                             TokenText(stringResource(R.string.career_line, Format.distance(context, it.careerDistance, unit)), Tokens.Type.body, tabular = true)
                         }
@@ -174,6 +184,8 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
             }
         }
     }
+
+    if (yearCardOpen && offeredYear != 0) com.rimasbac.roadprint.share.YearCardSheet(offeredYear) { yearCardOpen = false }
 
     when (alert) {
         LocationAlert.Off -> AlertDialog(

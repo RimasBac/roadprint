@@ -247,6 +247,18 @@ public final class AndroidCore: @unchecked Sendable {
         return try Self.encoder.encode(card)
     }
 
+    /// `YearCardDisplay` for the Year Card (docs/designs/year-card.md): `year` 0 for this season (Dec–Jan),
+    /// `scene` false to skip the heat scene when only `offered` is needed (the Drive banner).
+    public func yearCard(unit: String, year: Int, scene: Bool, timeZone: String) throws -> Data {
+        let s = try current()
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "UTC")!
+        let trips = try blocking { try await s.store.allTrips() }.compactMap(HeatTripInfo.init)
+        let card = YearCardDisplay.make(trips: trips, year: year, now: clock(), calendar: calendar, unit: try Self.unit(unit),
+                                        places: s.places, scene: scene)
+        return try Self.encoder.encode(card)
+    }
+
     public func delete(id: String) throws {
         let s = try current()
         guard let uuid = UUID(uuidString: id) else { throw AndroidCoreError.badInput("id") }
