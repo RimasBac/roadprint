@@ -12,13 +12,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
+import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
-import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -53,7 +53,7 @@ object PrintVideo {
             .build()
         val effects = Effects(listOf(), listOf(
             Presentation.createForWidthAndHeight(WIDTH, HEIGHT, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP),
-            OverlayEffect(ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(overlay)))))
+            OverlayEffect(listOf<TextureOverlay>(BitmapOverlay.createStaticBitmapOverlay(overlay)))))
         val edited = EditedMediaItem.Builder(item).setEffects(effects).build()
         suspendCancellableCoroutine { cont ->
             val transformer = Transformer.Builder(context)
