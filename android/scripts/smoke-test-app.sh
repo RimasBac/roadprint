@@ -204,6 +204,20 @@ shot 14-large-drive 3
 adb shell settings put system font_scale 1.0
 sleep 2
 
+# Year Card (docs/designs/year-card.md): only in its season (Dec–Jan), with the 22-trip sample set.
+month=$(date -u +%m)
+if [ "$month" = "12" ] || [ "$month" = "01" ]; then
+  adb shell am start -W --ez rp.importSampleTrips true --es rp.tab drive -n "$pkg/$activity" >/dev/null
+  shot 15-year-card-banner 8
+  if tap_text "Make your year card"; then
+    shot 16-year-card-sheet 10
+    tap_text "Done" || true
+    sleep 1
+  else
+    echo "::warning::no Year Card banner on Drive"
+  fi
+fi
+
 adb logcat -d > "$out/logcat.txt"
 grep -E "RoadPrint|AndroidRuntime" "$out/logcat.txt" | tail -40 || true
 if grep -q "FATAL EXCEPTION" "$out/logcat.txt"; then

@@ -17,7 +17,7 @@ point, and the "Made with ROADPRINT" signature. It is RoadPrint's first marketin
 - **Season:** offered for year Y from Dec 1 of Y to Jan 31 of Y+1 (phone's time zone), every year.
 - **Offered** only with at least 3 trips in the year (tracked or imported), in the busiest part of the world.
 - **Never on the card:** speed, hours, distance per day or week, exact dates or times, home or yard, rankings, weather.
-- **Show map** starts off when the year crosses fewer than 3 states/regions or one road carries half the trips
+- **Show map** starts off when the year crosses fewer than 3 states/regions or one road carries three quarters of the trips
   (a regular lane); the note under it says to check the company's social media rules. Off keeps the land and labels.
 - **Highest point** row only for a named pass (`NamedSummit`) or 1,000 m and higher.
 

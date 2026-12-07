@@ -93,8 +93,9 @@ private func card(_ trips: [HeatTripInfo], year: Int = 2026, now: String = "2026
 
 @Test func theMapStartsOffForRegularLanesAndFewPlaces() {
     #expect(!YearCardDisplay.defaultShowMap(placeCount: 2, topRoadTrips: 1, tripCount: 6))
-    #expect(!YearCardDisplay.defaultShowMap(placeCount: 3, topRoadTrips: 3, tripCount: 6))
-    #expect(YearCardDisplay.defaultShowMap(placeCount: 3, topRoadTrips: 2, tripCount: 6))
+    #expect(!YearCardDisplay.defaultShowMap(placeCount: 3, topRoadTrips: 5, tripCount: 6))
+    #expect(YearCardDisplay.defaultShowMap(placeCount: 3, topRoadTrips: 4, tripCount: 6))
+    #expect(YearCardDisplay.defaultShowMap(placeCount: 6, topRoadTrips: 6, tripCount: 12))
     let wide = [trip("2026-11-24", road: "80", regions: ["US-UT", "US-NV"]), trip("2026-12-02", road: "15", regions: ["US-CA"]),
                 trip("2026-12-09", road: "70", regions: ["US-CO"])]
     #expect(card(wide).defaultShowMap)

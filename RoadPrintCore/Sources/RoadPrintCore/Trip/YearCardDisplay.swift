@@ -8,8 +8,9 @@ public struct YearCardDisplay: Sendable, Codable, Equatable {
     public static let minimumTrips = 3
     /// "Show map" starts off below this many states, regions or countries…
     public static let minimumPlaces = 3
-    /// …or when one road carries at least this share of the trips (a regular lane).
-    public static let laneShare = 0.5
+    /// …or when one road carries at least this share of the trips (a regular lane). Three quarters, not half:
+    /// an over-the-road driver often runs one interstate on half their trips, and the map is the card's picture.
+    public static let laneShare = 0.75
     /// A highest point lower than this is shown only when it is a named pass.
     public static let minimumSummitMeters = 1_000.0
     public static let mapHeight = MyMapCardDisplay.mapHeight

@@ -325,6 +325,8 @@ struct YearCardBanner: View {
             .accessibilityLabel(Text("Not now"))
             .accessibilityIdentifier("yearCardBannerClose")
         }
+        .padding(.leading, RPSpace.l)
+        .padding(.vertical, RPSpace.s)
         .rpCard()
     }
 }

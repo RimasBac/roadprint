@@ -36,7 +36,10 @@ final class YearCardEvidenceTests: XCTestCase {
 
         let toggle = app.switches["yearCardShowMap"]
         XCTAssertTrue(toggle.exists)
-        toggle.tap()
+        let before = toggle.value as? String
+        // A SwiftUI Toggle fills the row: tap its switch at the right end, not the label in the middle.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertNotEqual(toggle.value as? String, before)
         XCTAssertTrue(app.buttons["shareYearCardButton"].waitForExistence(timeout: 30))
         shot(app, "year-card-sheet-map-toggled")
 
