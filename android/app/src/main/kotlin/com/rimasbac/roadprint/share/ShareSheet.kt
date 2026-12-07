@@ -471,9 +471,8 @@ private fun PrintPreview(preview: android.graphics.Bitmap?, clear: Boolean, styl
         .background(Tokens.Night.background).semantics { contentDescription = description }) {
         if (preview != null) {
             if (clear) TransparencyGrid()
-            // High-quality filtering: the 1080 × 1920 picture shrunk with the default filter looks grainy.
-            Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+            // Area-averaged to the preview's pixel size: a plain shrink of the 1080 × 1920 picture looks grainy.
+            SharpImage(preview, Modifier.fillMaxSize())
         } else ThumbnailPlaceholder(style)
     }
 }
