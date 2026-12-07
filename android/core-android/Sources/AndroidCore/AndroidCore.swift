@@ -203,7 +203,9 @@ public final class AndroidCore: @unchecked Sendable {
 
     /// `ShareCardDisplay` for a map card (nightHighway, roadAtlas), made only from the trip's share summary.
     /// `timeZone` is the phone's zone (Foundation on Android may not know it); `areaFormat` as in `detail`.
-    public func shareCard(id: String, unit: String, style: String, areaFormat: String = "%s", timeZone: String) throws -> Data {
+    /// `hideElevation` and `hidden` (a JSON array of chip/stat raw values and "road") are the map cards' Details.
+    public func shareCard(id: String, unit: String, style: String, areaFormat: String = "%s", timeZone: String,
+                          hideElevation: Bool = false, hidden: Data = Data("[]".utf8)) throws -> Data {
         let s = try current()
         let trip = try find(id, in: s)
         guard let styleID = ShareCardStyleID(rawValue: style) else { throw AndroidCoreError.badInput("style") }
@@ -217,8 +219,9 @@ public final class AndroidCore: @unchecked Sendable {
         let route = trip.route
         // A trip shorter than the trim stores one circle as both ends: label it once (as iOS).
         let end = route?.start == route?.end ? nil : label(route?.end)
+        let hiddenKeys = Set((try? JSONDecoder().decode([String].self, from: hidden)) ?? [])
         let card = ShareCardDisplay.make(summary: summary, style: styleID, unit: try Self.unit(unit), places: s.places,
-                                         startLabel: label(route?.start), endLabel: end)
+                                         startLabel: label(route?.start), endLabel: end, hideElevation: hideElevation, hidden: hiddenKeys)
         return try Self.encoder.encode(card)
     }
 

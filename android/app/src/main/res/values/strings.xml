@@ -199,6 +199,7 @@
     <string name="making_video">Making your video…</string>
     <string name="video_failed">The video couldn\'t be made. Share the picture instead.</string>
     <string name="share_video_preview">RoadPrint trip video</string>
+    <string name="share_detail_road">Road sign</string>
 
     <!-- Terrain card (Pro) -->
     <string name="style_terrain">Terrain</string>

@@ -155,6 +155,9 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val areaFormat = stringResource(R.string.area_label)
     val cards = remember { mutableStateMapOf<String, Pair<ShareCardDisplay, CardTexts>>() }
+    // The map cards as first made (their Details items), and the parts switched off in Details.
+    val fullCards = remember { mutableStateMapOf<String, ShareCardDisplay>() }
+    val mapHidden = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     val pager = rememberPagerState { styles.size }
     var sharing by remember { mutableStateOf(false) }
     val print = remember { PrintState() }
@@ -199,7 +202,23 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
     if (paywall) Paywall { paywall = false }
     LaunchedEffect(tripId) {
         for (s in styles) {
-            runCatching { CoreRepo.shareCard(tripId, s.id, areaFormat) }.onSuccess { cards[s.id] = it to CardTexts.make(context, it) }
+            runCatching { CoreRepo.shareCard(tripId, s.id, areaFormat) }.onSuccess {
+                cards[s.id] = it to CardTexts.make(context, it)
+                fullCards[s.id] = it
+            }
+        }
+    }
+    // Details for Night Highway and Road Atlas: remake both with the parts switched off (and drop their videos).
+    LaunchedEffect(mapHidden.toList()) {
+        if (fullCards.isEmpty()) return@LaunchedEffect
+        val hidden = mapHidden.toList()
+        for (s in listOf("nightHighway", "roadAtlas")) {
+            runCatching {
+                CoreRepo.shareCard(tripId, s, areaFormat, hideElevation = "elevation" in hidden, hidden = hidden - "elevation")
+            }.onSuccess {
+                cards[s] = it to CardTexts.make(context, it)
+                videos.remove(s)
+            }
         }
     }
     val printCard = cards["print"]?.first
@@ -277,11 +296,15 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
                 }
                 val made = videos[style]
                 when {
-                    !video -> if (currentCard == null) SpinnerSlot() else PrimaryButton(stringResource(R.string.share), enabled = !sharing) {
-                        sharing = true
-                        scope.launch {
-                            runCatching { sharePicture(context, style, currentCard.first, currentCard.second) }
-                            sharing = false
+                    !video -> Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
+                        MapDetailsMenu(context, style, fullCards[style], mapHidden, Modifier.weight(1f))
+                        if (currentCard == null) SpinnerSlot(Modifier.weight(1f))
+                        else PrimaryButton(stringResource(R.string.share), Modifier.weight(1f), enabled = !sharing) {
+                            sharing = true
+                            scope.launch {
+                                runCatching { sharePicture(context, style, currentCard.first, currentCard.second) }
+                                sharing = false
+                            }
                         }
                     }
                     made != null -> PrimaryButton(stringResource(R.string.share)) { shareVideo(context, made) }
@@ -439,7 +462,9 @@ private fun PrintPreview(preview: android.graphics.Bitmap?, clear: Boolean, styl
         .background(Tokens.Night.background).semantics { contentDescription = description }) {
         if (preview != null) {
             if (clear) TransparencyGrid()
-            Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            // High-quality filtering: the 1080 × 1920 picture shrunk with the default filter looks grainy.
+            Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         } else ThumbnailPlaceholder(style)
     }
 }
@@ -514,6 +539,34 @@ private fun DetailsMenu(context: Context, card: ShareCardDisplay?, print: PrintS
                 DetailToggle(label.replaceFirstChar { it.titlecase() }, shown = !hidden) {
                     if (hidden) print.hiddenStats.remove(label) else print.hiddenStats.add(label)
                 }
+            }
+        }
+    }
+}
+
+/** Night Highway and Road Atlas "Details" (iOS mapDetailsMenu): the elevation strip, the road sign, and each chip
+ *  (by what it says) or stat (by its label). Keys as the core takes them. */
+@Composable
+private fun MapDetailsMenu(context: Context, style: String, full: ShareCardDisplay?, hidden: MutableList<String>, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        SecondaryButton(stringResource(R.string.details), Modifier.fillMaxWidth(), enabled = full != null) { open = true }
+        if (full != null) DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            val texts = remember(full) { CardTexts.make(context, full) }
+            val items = buildList {
+                if (full.elevation != null) add("elevation" to context.getString(R.string.elevation))
+                if (full.mainRoad != null) add("road" to context.getString(R.string.share_detail_road))
+                if (style == "roadAtlas") full.stats.zip(texts.stats).forEach { (kind, stat) ->
+                    add(kind.name.lowercase() to
+                        stat.second.replaceFirstChar { it.titlecase() })
+                }
+                else full.chips.zip(texts.chips).forEach { (kind, chip) ->
+                    add(kind.name.lowercase() to chip)
+                }
+            }
+            for ((key, label) in items) {
+                val off = key in hidden
+                DetailToggle(label, shown = !off) { if (off) hidden.remove(key) else hidden.add(key) }
             }
         }
     }

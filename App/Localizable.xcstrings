@@ -2879,6 +2879,18 @@
           }
         }
       }
+    },
+    "Road sign": {
+      "comment": "Share card Details: show the main road's sign.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Road sign"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

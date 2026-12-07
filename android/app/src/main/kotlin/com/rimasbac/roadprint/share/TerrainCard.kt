@@ -378,7 +378,9 @@ fun TerrainPreview(state: TerrainCardState, pro: Boolean) {
             transitionSpec = { fadeIn(tween(350, easing = easeOut)) togetherWith fadeOut(tween(350, easing = easeOut)) },
             contentKey = { it is TerrainPhase.Ready }) { phase ->
             when (phase) {
-                is TerrainPhase.Ready -> Image(phase.picture.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                // High-quality filtering: shrinking the fine relief with the default filter made it grainy and jagged.
+                is TerrainPhase.Ready -> Image(phase.picture.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit,
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
                 is TerrainPhase.Offline, is TerrainPhase.Failed -> TerrainPlaceholder(locked = false, offline = true, progress = null)
                 else -> TerrainPlaceholder(locked = false, offline = false, progress = (phase as? TerrainPhase.Loading)?.progress)
             }

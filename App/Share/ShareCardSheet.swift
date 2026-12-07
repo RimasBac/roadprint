@@ -35,6 +35,10 @@ struct ShareCardSheet: View {
     @State private var printFile: URL?
     /// Parts of the Print card the driver switched off in Details.
     @State private var printHidden: Set<PrintDetail> = []
+    /// Parts of the map cards switched off in Details ("elevation", chip and stat raw values, "road"), and the set
+    /// the prepared cards were made with.
+    @State private var mapHidden: Set<String> = []
+    @State private var mapHiddenMade: Set<String> = []
     @State private var terrain: TerrainState = .idle
     @State private var terrainRetry = 0
 
@@ -152,6 +156,12 @@ struct ShareCardSheet: View {
         }
         .task(id: printHidden) {
             await relayoutPrint()
+        }
+        .task(id: mapHidden) {
+            guard mapHidden != mapHiddenMade else { return }
+            for page in [ShareCardStyle.nightHighway, .roadAtlas] { cards[page] = nil; exported[page] = nil }
+            video = nil
+            if style.isMapCard { await prepare(style) }
         }
         .task(id: PrintJob(backdrop: backdrop, photo: printPhotoVersion, hidden: printCard?.hidden ?? [], ready: printCard != nil)) {
             await exportPrint()
@@ -303,18 +313,22 @@ struct ShareCardSheet: View {
     private var mapCardButton: some View {
         switch format {
         case .picture:
-            if let image = exported[style] {
-                ShareLink(item: image, preview: SharePreview("RoadPrint trip card", image: image)) {
-                    Text("Share")
+            HStack(spacing: RPSpace.s) {
+                mapDetailsMenu
+                if let image = exported[style] {
+                    ShareLink(item: image, preview: SharePreview("RoadPrint trip card", image: image)) {
+                        Text("Share")
+                    }
+                    .buttonStyle(.rpPrimary)
+                    .accessibilityIdentifier("shareCardButton")
+                    #if DEBUG
+                    .accessibilityValue(Text(verbatim: style.rawValue))
+                    #endif
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: RPSize.buttonHeight)
                 }
-                .buttonStyle(.rpPrimary)
-                .accessibilityIdentifier("shareCardButton")
-                #if DEBUG
-                .accessibilityValue(Text(verbatim: style.rawValue))
-                #endif
-            } else {
-                ProgressView()
-                    .frame(height: RPSize.buttonHeight)
             }
         case .video:
             if let video {
@@ -344,6 +358,32 @@ struct ShareCardSheet: View {
                 .accessibilityIdentifier("shareVideoProgress")
             }
         }
+    }
+
+    /// Night Highway and Road Atlas: Details switches the elevation strip, the road sign, and each chip or stat off.
+    private var mapDetailsMenu: some View {
+        Menu {
+            if let summary {
+                let unit = environment.profile.distanceUnit
+                let altitude = summary.summitAltitudeMeters.map { TripMapView.altitudeText($0, unit: unit) }
+                let hasElevation = summary.route.flatMap {
+                    ElevationProfile.make(segments: $0, summit: summary.summit, unit: unit, tripDistanceMeters: summary.distanceMeters)
+                }.flatMap(ShareCardElevation.make) != nil
+                ForEach(ShareCardText.detailItems(style: style, summary: summary, unit: unit, altitude: altitude,
+                                                  hasElevation: hasElevation), id: \.key) { item in
+                    Toggle(isOn: Binding(get: { !mapHidden.contains(item.key) },
+                                         set: { show in if show { mapHidden.remove(item.key) } else { mapHidden.insert(item.key) } })) {
+                        Text(verbatim: item.label)
+                    }
+                }
+            }
+        } label: {
+            Text("Details", comment: "Share sheet: choose which stats the Print card shows.")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.rpSecondary)
+        .disabled(cards[style] == nil)
+        .accessibilityIdentifier("mapDetailsMenu")
     }
 
     /// Print: Details (switch the elevation strip or single stats off), or share what the preview shows.
@@ -572,7 +612,8 @@ struct ShareCardSheet: View {
         if cards[style] != nil, exported[style] != nil { return }
         let unit = environment.profile.distanceUnit
         guard let summary else { return }
-        let elevation = summary.route
+        let hidden = mapHidden
+        let elevation = hidden.contains("elevation") ? nil : summary.route
             .flatMap { ElevationProfile.make(segments: $0, summit: summary.summit, unit: unit,
                                              tripDistanceMeters: summary.distanceMeters) }
             .flatMap(ShareCardElevation.make)
@@ -591,7 +632,9 @@ struct ShareCardSheet: View {
         guard !Task.isCancelled else { return }
         let altitude = summary.summitAltitudeMeters.map { TripMapView.altitudeText($0, unit: unit) }
         let content = ShareCardText.content(summary: summary, unit: unit, altitude: altitude,
-                                            startLabel: start, endLabel: end)
+                                            startLabel: start, endLabel: end, hidden: hidden)
+        guard hidden == mapHidden else { return }
+        mapHiddenMade = hidden
         cards[style] = Prepared(style: style, content: content, scene: scene, elevation: elevation)
         let renderer = ImageRenderer(content: ShareCard(style: style, content: content, scene: scene, elevation: elevation))
         renderer.scale = M.exportScale

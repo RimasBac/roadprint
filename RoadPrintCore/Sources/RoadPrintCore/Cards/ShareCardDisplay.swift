@@ -166,9 +166,16 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
         return [startLabel ?? refs.first?.name ?? "", endLabel ?? refs.last?.name ?? ""]
     }
 
+    /// The Details key that hides the road sign; chips and stats are hidden by their raw values.
+    public static let roadDetail = "road"
+
+    /// `hideElevation` and `hidden` are the map cards' Details (board, 2026-12-07): the elevation strip goes and the
+    /// layout closes up as for a trip without altitude; `hidden` drops chips and stats by raw value, and the road sign
+    /// with `roadDetail`. The altitude chip's rule looks at the chips before hiding, so hiding never adds one.
     public static func make(summary: TripShareSummary, style: ShareCardStyleID, unit: DistanceUnit, places: PlaceIndex?,
-                            startLabel: String? = nil, endLabel: String? = nil) -> ShareCardDisplay {
-        let elevation = summary.route
+                            startLabel: String? = nil, endLabel: String? = nil,
+                            hideElevation: Bool = false, hidden: Set<String> = []) -> ShareCardDisplay {
+        let elevation = hideElevation ? nil : summary.route
             .flatMap { ElevationProfile.make(segments: $0, summit: summary.summit, unit: unit, tripDistanceMeters: summary.distanceMeters) }
             .flatMap(ShareCardElevationShape.make)
         let layout = ShareCardGeometry.map(style, hasElevation: elevation != nil)
@@ -191,6 +198,9 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
         var stats: [Stat] = [.distance, .hours]
         if count != nil { stats.append(.places) }
         if altitude != nil { stats.append(.summit) }
+        chips.removeAll { hidden.contains($0.rawValue) }
+        stats.removeAll { hidden.contains($0.rawValue) }
+        let road = hidden.contains(roadDetail) ? nil : summary.mainRoad
 
         return ShareCardDisplay(
             style: style, unit: unit, distance: unit.displayValue(meters: summary.distanceMeters),
@@ -198,7 +208,7 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
             placeCount: count?.count, placeNoun: count?.noun, chips: chips, stats: stats,
             crossedCodes: Set((summary.places.regions + summary.places.countries).map(\.code)).sorted(),
             startLabel: startLabel, endLabel: endLabel, summitAltitude: altitude, altitudeUnit: altitudeUnit,
-            mainRoad: summary.mainRoad, mainRoadName: summary.mainRoad.map(TripDisplay.roadName),
+            mainRoad: road, mainRoadName: road.map(TripDisplay.roadName),
             summitName: summary.summit.flatMap(NamedSummit.name(at:)),
             shift: ShareCardGeometry.shift(style, hasElevation: elevation != nil),
             mapTop: layout.top, mapHeight: layout.height, scene: scene, elevation: elevation,

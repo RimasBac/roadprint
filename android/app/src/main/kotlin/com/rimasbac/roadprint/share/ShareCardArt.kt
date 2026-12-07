@@ -190,14 +190,12 @@ object ShareCardArt {
         }
 
         card.elevation?.let { elevation ->
-            // The strip 1370–1490 px; its amber carries on, fading, to the bottom edge.
-            val w = (WIDTH - 2 * MARGIN) * progress.coerceIn(0f, 1f)
-            c.drawRect(MARGIN, 496.67f, MARGIN + w, HEIGHT, Paint().apply {
-                shader = LinearGradient(0f, 496.67f, 0f, HEIGHT, Tokens.Night.route.argb(0.12f), Tokens.Night.route.argb(0f), Shader.TileMode.CLAMP)
-            })
+            // The strip from 1370 px, edge to edge, its amber running on to the bottom edge (iOS ShareCard, board
+            // 2026-12-07): art fills the band Stories and TikTok cover, the type stays above it.
             c.save()
-            c.translate(MARGIN, 456.67f)
-            strip(c, elevation, WIDTH - 2 * MARGIN, 40f, Tokens.Night.route, 0.45f, 0.12f, Tokens.Night.text, progress)
+            c.translate(0f, NIGHT_STRIP_TOP)
+            strip(c, elevation, WIDTH, HEIGHT - NIGHT_STRIP_TOP, Tokens.Night.route, 0.45f, 0.1f, Tokens.Night.text, progress,
+                  fillMid = 0.2f, curve = 40f)
             c.restore()
         }
         signature(context, c, t, Tokens.Night.accentText, Tokens.Night.textSecondary)
@@ -259,9 +257,11 @@ object ShareCardArt {
             c.drawText(labelText, MARGIN + i * column, 450.67f + shift, label)
         }
         card.elevation?.let { elevation ->
+            // Edge to edge and on to the bottom edge, like Night Highway.
             c.save()
-            c.translate(MARGIN, 464f)
-            strip(c, elevation, WIDTH - 2 * MARGIN, 36.67f, Tokens.Day.route, 0.4f, 0f, null, progress)
+            c.translate(0f, ATLAS_STRIP_TOP)
+            strip(c, elevation, WIDTH, HEIGHT - ATLAS_STRIP_TOP, Tokens.Day.route, 0.4f, 0.1f, null, progress,
+                  fillMid = 0.18f, curve = 36.67f)
             c.restore()
         }
         signature(context, c, t, Tokens.Day.text, Tokens.Day.textSecondary)
@@ -425,17 +425,26 @@ object ShareCardArt {
         }
     }
 
-    /** The elevation line over a fill fading from `fillTop` at the line to `fillBottom` at the bottom edge. */
+    private const val NIGHT_STRIP_TOP = 456.67f
+    private const val ATLAS_STRIP_TOP = 464f
+
+    /** The elevation line over a fill fading from `fillTop` at the line to `fillBottom` at the bottom edge. With `curve`,
+     *  the line sits in the top `curve` points and the fill runs on to the bottom, through `fillMid` at the curve's foot. */
     private fun strip(c: Canvas, elevation: ShareCardElevationShape, w: Float, h: Float, line: Color, fillTop: Float, fillBottom: Float,
-                      dot: Color?, progress: Float, lineWidth: Float = 1.5f, topInset: Float = 4f) {
+                      dot: Color?, progress: Float, lineWidth: Float = 1.5f, topInset: Float = 4f, fillMid: Float? = null, curve: Float? = null) {
         if (progress <= 0f) return
         val finished = progress >= 1f
-        fun at(p: FloatArray) = floatArrayOf(p[0] * w, topInset + (1 - p[1]) * (h - topInset - lineWidth))
+        val ch = minOf(curve ?: h, h)
+        fun at(p: FloatArray) = floatArrayOf(p[0] * w, topInset + (1 - p[1]) * (ch - topInset - lineWidth))
         c.save()
         if (!finished) c.clipRect(0f, 0f, w * progress, h)
         val series = elevation.series.map(::cardPoints)
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, topInset, 0f, h, line.argb(fillTop), line.argb(fillBottom), Shader.TileMode.CLAMP)
+            shader = if (fillMid != null) {
+                val mid = ((ch - topInset) / maxOf(h - topInset, 1f)).coerceIn(0f, 1f)
+                LinearGradient(0f, topInset, 0f, h, intArrayOf(line.argb(fillTop), line.argb(fillMid), line.argb(fillBottom)),
+                    floatArrayOf(0f, mid, 1f), Shader.TileMode.CLAMP)
+            } else LinearGradient(0f, topInset, 0f, h, line.argb(fillTop), line.argb(fillBottom), Shader.TileMode.CLAMP)
         }
         val linePaint = stroke(lineWidth, line.argb())
         for (s in series) {

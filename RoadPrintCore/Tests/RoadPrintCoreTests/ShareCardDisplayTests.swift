@@ -59,3 +59,21 @@ private func i80Summary() throws -> TripShareSummary {
     // No scene for the cards that draw their own map.
     #expect(ShareCardDisplay.make(summary: s, style: .print, unit: .miles, places: try PlaceIndex.bundled()).scene == nil)
 }
+
+@Test func detailsHideTheElevationChipsStatsAndSign() throws {
+    let summary = try i80Summary()
+    let full = ShareCardDisplay.make(summary: summary, style: .nightHighway, unit: .miles, places: nil)
+    #expect(full.elevation != nil)
+    #expect(full.mainRoad != nil)
+    let night = ShareCardDisplay.make(summary: summary, style: .nightHighway, unit: .miles, places: nil,
+                                      hideElevation: true, hidden: ["duration", ShareCardDisplay.roadDetail])
+    #expect(night.elevation == nil)
+    #expect(night.shift == ShareCardGeometry.noElevationShift)
+    #expect(night.mapHeight == ShareCardGeometry.map(.nightHighway, hasElevation: false).height)
+    #expect(night.chips == full.chips.filter { $0 != .duration })
+    #expect(night.mainRoad == nil && night.mainRoadName == nil)
+    #expect(night.routeHasAltitude == full.routeHasAltitude)
+    let atlas = ShareCardDisplay.make(summary: summary, style: .roadAtlas, unit: .miles, places: nil, hidden: ["hours", "summit"])
+    #expect(atlas.stats == full.stats.filter { $0 != .hours && $0 != .summit })
+    #expect(atlas.elevation != nil)
+}
