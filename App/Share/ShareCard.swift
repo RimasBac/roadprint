@@ -209,9 +209,10 @@ enum ShareCardText {
         return "\(minutes / 60):" + (minutes % 60 < 10 ? "0" : "") + "\(minutes % 60)"
     }
 
+    /// `hidden`: the map cards' Details, as in `ShareCardDisplay.make` (chip and stat raw values, "road").
     static func content(summary: TripShareSummary, unit: DistanceUnit, altitude: String?,
                         startLabel: String? = nil, endLabel: String? = nil,
-                        locale: Locale = .current) -> ShareCardContent {
+                        locale: Locale = .current, hidden: Set<String> = []) -> ShareCardContent {
         let brag = distance(meters: summary.distanceMeters, unit: unit, locale: locale)
         let count = placeCount(summary.places)
         let countText = count.map { "\($0.count.formatted(.number.locale(locale))) \($0.noun)" }
@@ -219,24 +220,27 @@ enum ShareCardText {
 
         // The altitude chip would repeat the highest-point label on the map, so it only
         // stands in when there is no second chip or no marker.
-        var chips = [duration]
-        if let count, count.count >= 2, let countText { chips.append(countText) }
-        if let altitude, chips.count < 2 || summary.summit == nil { chips.append(altitude) }
+        var chipKinds: [(ShareCardDisplay.Chip, String)] = [(.duration, duration)]
+        if let count, count.count >= 2, let countText { chipKinds.append((.places, countText)) }
+        if let altitude, chipKinds.count < 2 || summary.summit == nil { chipKinds.append((.altitude, altitude)) }
+        let chips = chipKinds.filter { !hidden.contains($0.0.rawValue) }.map(\.1)
 
-        var stats = [ShareCardContent.Stat(value: brag.value, label: brag.unit),
-                     ShareCardContent.Stat(value: clock(seconds: summary.movingTimeSeconds),
-                                           label: String(localized: "hours", comment: "Share card: under the driving time, e.g. 10:22."))]
+        var statKinds: [(ShareCardDisplay.Stat, ShareCardContent.Stat)] = [
+            (.distance, ShareCardContent.Stat(value: brag.value, label: brag.unit)),
+            (.hours, ShareCardContent.Stat(value: clock(seconds: summary.movingTimeSeconds),
+                                           label: String(localized: "hours", comment: "Share card: under the driving time, e.g. 10:22.")))]
         if let count {
-            stats.append(.init(value: count.count.formatted(.number.locale(locale)), label: count.noun))
+            statKinds.append((.places, .init(value: count.count.formatted(.number.locale(locale)), label: count.noun)))
         }
         if let altitude {
             let parts = altitude.split(separator: " ")
             if parts.count >= 2, let symbol = parts.last {
-                stats.append(.init(value: parts.dropLast().joined(separator: " "),
+                statKinds.append((.summit, .init(value: parts.dropLast().joined(separator: " "),
                                    label: String(localized: "\(String(symbol)) summit",
-                                                 comment: "Share card: under the highest altitude; the placeholder is the unit, e.g. ft summit.")))
+                                                 comment: "Share card: under the highest altitude; the placeholder is the unit, e.g. ft summit."))))
             }
         }
+        let stats = statKinds.filter { !hidden.contains($0.0.rawValue) }.map(\.1)
 
         var longDate = ""
         if let date = date(summary.day) {
@@ -249,8 +253,34 @@ enum ShareCardText {
             subtitle: subtitle(places: summary.places, day: summary.day, locale: locale), chips: chips,
             title: title(places: summary.places), longDate: longDate, stats: stats,
             crossedCodes: Set((summary.places.regions + summary.places.countries).map(\.code)),
-            startLabel: startLabel, endLabel: endLabel, summitAltitude: altitude, mainRoad: summary.mainRoad,
+            startLabel: startLabel, endLabel: endLabel, summitAltitude: altitude,
+            mainRoad: hidden.contains(ShareCardDisplay.roadDetail) ? nil : summary.mainRoad,
             summitName: summary.summit.flatMap(NamedSummit.name(at:)))
+    }
+}
+
+extension ShareCardText {
+    /// The map cards' Details items: the key `ShareCardDisplay.make` takes and the menu's word. Night Highway lists its
+    /// chips by what they say ("10h 22m"), Road Atlas its stats by their label ("Hours"), both the elevation and the sign.
+    static func detailItems(style: ShareCardStyle, summary: TripShareSummary, unit: DistanceUnit, altitude: String?,
+                            hasElevation: Bool) -> [(key: String, label: String)] {
+        let full = content(summary: summary, unit: unit, altitude: altitude)
+        var items: [(key: String, label: String)] = []
+        if hasElevation {
+            items.append(("elevation", String(localized: "Elevation", comment: "Print card Details: show the elevation strip.")))
+        }
+        if summary.mainRoad != nil {
+            items.append((ShareCardDisplay.roadDetail, String(localized: "Road sign", comment: "Share card Details: show the main road's sign.")))
+        }
+        let display = ShareCardDisplay.make(summary: summary, style: style.core, unit: unit, places: nil)
+        if style == .roadAtlas {
+            for (kind, stat) in zip(display.stats, full.stats) {
+                items.append((kind.rawValue, stat.label.prefix(1).uppercased() + stat.label.dropFirst()))
+            }
+        } else {
+            for (kind, chip) in zip(display.chips, full.chips) { items.append((kind.rawValue, chip)) }
+        }
+        return items
     }
 }
 
@@ -400,17 +430,11 @@ struct ShareCard: View {
                 .frame(height: 29.33)
             }
             if let elevation {
-                // The strip 1370–1490 px; its amber carries on, fading, to the bottom edge, and grows
-                // with the strip in the video. 0.12 rather than the review's 0.20: at 0.20 it read as
-                // a slab under the card.
-                CardPlace.top(496.67) {
-                    LinearGradient(colors: [Night.route.opacity(0.12), Night.route.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .frame(width: (M.size.width - 2 * M.margin) * min(max(motion.progress, 0), 1),
-                               height: M.size.height - 496.67)
-                }
-                CardPlace.top(456.67) {
-                    strip(elevation, line: Night.route, fillTop: 0.45, bottomFill: 0.12, dot: Night.text)
-                        .frame(width: M.size.width - 2 * M.margin, height: 40)
+                // The strip from 1370 px, edge to edge, its amber running on to the bottom edge (board,
+                // 2026-12-07): art fills the band Stories and TikTok cover, the type stays above it.
+                CardPlace.top(Self.nightStripTop, x: 0) {
+                    strip(elevation, line: Night.route, fillTop: 0.45, fillMid: 0.2, bottomFill: 0.1, curve: 40, dot: Night.text)
+                        .frame(width: M.size.width, height: M.size.height - Self.nightStripTop)
                 }
             }
             CardPlace.signature(word: Night.accentText, caption: Night.textSecondary)
@@ -476,9 +500,10 @@ struct ShareCard: View {
                 }
             }
             if let elevation {
-                CardPlace.top(464) {
-                    strip(elevation, line: Day.route, fillTop: 0.4, bottomFill: 0, dot: nil)
-                        .frame(width: M.size.width - 2 * M.margin, height: 36.67)
+                // Edge to edge and on to the bottom edge, like Night Highway.
+                CardPlace.top(Self.atlasStripTop, x: 0) {
+                    strip(elevation, line: Day.route, fillTop: 0.4, fillMid: 0.18, bottomFill: 0.1, curve: 36.67, dot: nil)
+                        .frame(width: M.size.width, height: M.size.height - Self.atlasStripTop)
                 }
             }
             CardPlace.signature(word: Day.text, caption: Day.textSecondary)
@@ -499,12 +524,16 @@ struct ShareCard: View {
 
     // MARK: Shared parts
 
-    private func strip(_ elevation: ShareCardElevation, line: Color, fillTop: Double, bottomFill: Double,
-                       dot: Color?) -> some View {
+    static let nightStripTop: CGFloat = 456.67
+    static let atlasStripTop: CGFloat = 464
+
+    /// The elevation line in the top `curve` points, its fill running on to the frame's bottom edge.
+    private func strip(_ elevation: ShareCardElevation, line: Color, fillTop: Double, fillMid: Double, bottomFill: Double,
+                       curve: CGFloat, dot: Color?) -> some View {
         let progress = motion.progress
         return Canvas { context, size in
-            ShareCardArt.elevation(elevation, size: size, line: line, fillTop: fillTop, fillBottom: bottomFill,
-                                   lineWidth: 1.5, topInset: 4, summitDot: dot, progress: progress, in: &context)
+            ShareCardArt.elevation(elevation, size: size, line: line, fillTop: fillTop, fillMid: fillMid, fillBottom: bottomFill,
+                                   curveHeight: curve, lineWidth: 1.5, topInset: 4, summitDot: dot, progress: progress, in: &context)
         }
     }
 }
@@ -779,9 +808,13 @@ enum ShareCardArt {
 
     /// The elevation line over a fill that fades from `fillTop` at the line to `fillBottom` at the
     /// strip's bottom edge.
+    /// With `curveHeight`, the line sits in the top `curveHeight` points and the fill runs on to the bottom edge,
+    /// through `fillMid` at the curve's foot.
     static func elevation(_ elevation: ShareCardElevation, size: CGSize, line: Color, fillTop: Double,
-                          fillBottom: Double = 0, lineWidth: CGFloat, topInset: CGFloat, summitDot: Color?,
+                          fillMid: Double? = nil, fillBottom: Double = 0, curveHeight: CGFloat? = nil,
+                          lineWidth: CGFloat, topInset: CGFloat, summitDot: Color?,
                           progress: Double = 1, in context: inout GraphicsContext) {
+        let curve = CGSize(width: size.width, height: min(curveHeight ?? size.height, size.height))
         guard progress > 0 else { return }
         let finished = progress >= 1
         var context = context
@@ -789,7 +822,7 @@ enum ShareCardArt {
             context.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * progress, height: size.height)))
         }
         for series in elevation.series where series.count > 1 {
-            let points = series.map { point($0, size: size, topInset: topInset, lineWidth: lineWidth) }
+            let points = series.map { point($0, size: curve, topInset: topInset, lineWidth: lineWidth) }
             var linePath = Path()
             linePath.move(to: points[0])
             for p in points.dropFirst() { linePath.addLine(to: p) }
@@ -797,19 +830,24 @@ enum ShareCardArt {
             area.addLine(to: CGPoint(x: points[points.count - 1].x, y: size.height))
             area.addLine(to: CGPoint(x: points[0].x, y: size.height))
             area.closeSubpath()
+            let stops: [Gradient.Stop] = fillMid.map { mid in
+                [.init(color: line.opacity(fillTop), location: 0),
+                 .init(color: line.opacity(mid), location: max(0, min(1, (curve.height - topInset) / max(size.height - topInset, 1)))),
+                 .init(color: line.opacity(fillBottom), location: 1)]
+            } ?? [.init(color: line.opacity(fillTop), location: 0), .init(color: line.opacity(fillBottom), location: 1)]
             context.fill(area, with: .linearGradient(
-                Gradient(colors: [line.opacity(fillTop), line.opacity(fillBottom)]),
+                Gradient(stops: stops),
                 startPoint: CGPoint(x: 0, y: topInset), endPoint: CGPoint(x: 0, y: size.height)))
             context.stroke(linePath, with: .color(line),
                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
         }
         if let summitDot, finished || elevation.summit.x <= progress {
-            let p = point(elevation.summit, size: size, topInset: topInset, lineWidth: lineWidth)
+            let p = point(elevation.summit, size: curve, topInset: topInset, lineWidth: lineWidth)
             context.fill(Path(ellipseIn: CGRect(x: p.x - 2.5, y: p.y - 2.5, width: 5, height: 5)), with: .color(summitDot))
         }
         // While drawing: a dot at the front, level with the route's headlight.
         if !finished, let front = elevation.series.lazy.compactMap({ value(in: $0, at: progress) }).first {
-            let p = point(front, size: size, topInset: topInset, lineWidth: lineWidth)
+            let p = point(front, size: curve, topInset: topInset, lineWidth: lineWidth)
             context.fill(Path(ellipseIn: CGRect(x: p.x - 2.5, y: p.y - 2.5, width: 5, height: 5)), with: .color(line))
         }
     }

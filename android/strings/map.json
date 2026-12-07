@@ -507,7 +507,7 @@
       "ios": "Bright sky"
     },
     "backdrop_your_photo": {
-      "ios": "Your photo"
+      "ios": "Photo or video"
     },
     "backdrop_clear": {
       "ios": "Clear"
@@ -596,6 +596,9 @@
     },
     "share_video_preview": {
       "ios": "RoadPrint trip video"
+    },
+    "share_detail_road": {
+      "ios": "Road sign"
     },
     "// 8": "Terrain card (Pro)",
     "style_terrain": {

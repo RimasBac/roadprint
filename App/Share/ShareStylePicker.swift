@@ -96,7 +96,7 @@ enum PrintBackdrop: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .nightSky: String(localized: "Night sky", comment: "Share sheet, Print: the sample night photo behind the card.")
         case .brightSky: String(localized: "Bright sky", comment: "Share sheet, Print: the sample bright photo behind the card.")
-        case .photo: String(localized: "Your photo", comment: "Share sheet, Print: put the card on one of your photos.")
+        case .photo: String(localized: "Photo or video", comment: "Share sheet, Print: put the card on one of your photos or videos.")
         case .clear: String(localized: "Clear", comment: "Share sheet, Print: no backdrop; share a transparent sticker.")
         }
     }
@@ -153,7 +153,7 @@ struct PrintBackdropRow: View {
         return HStack(spacing: RPSpace.s) {
             ForEach(PrintBackdrop.allCases) { option in
                 if option == .photo {
-                    PhotosPicker(selection: $pickerItem, matching: .images) {
+                    PhotosPicker(selection: $pickerItem, matching: .any(of: [.images, .videos])) {
                         Self.chip(photoName, selected: photoSelected)
                     }
                     .accessibilityAddTraits(backdrop == .photo && hasPhoto ? .isSelected : [])

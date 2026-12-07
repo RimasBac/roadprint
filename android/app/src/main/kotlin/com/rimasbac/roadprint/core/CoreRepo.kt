@@ -226,10 +226,13 @@ object CoreRepo {
         Contract.decode<ImportFileResponse>(Core.importFile(bytes, name)).ids.firstOrNull()
     }.also { notifyChanged() }
 
-    /** The core's `ShareCardDisplay` for a card style (the card renderers read it directly). */
-    suspend fun shareCard(id: String, style: String, areaFormat: String): ShareCardDisplay {
+    /** The core's `ShareCardDisplay` for a card style (the card renderers read it directly). `hideElevation` and
+     *  `hidden` (chip/stat raw values, "road") are the map cards' Details. */
+    suspend fun shareCard(id: String, style: String, areaFormat: String, hideElevation: Boolean = false,
+                          hidden: Collection<String> = emptyList()): ShareCardDisplay {
         val unit = unit()
-        return call { Contract.decode<ShareCardDisplay>(Core.shareCard(id, unit, style, areaFormat, java.util.TimeZone.getDefault().id)) }
+        val keys = JSONArray(hidden.toList()).toString().toByteArray()
+        return call { Contract.decode<ShareCardDisplay>(Core.shareCard(id, unit, style, areaFormat, java.util.TimeZone.getDefault().id, hideElevation, keys)) }
     }
 
     /** The core's `MyMapDisplay` for the Map tab. `filter` is a HeatMapFilter as JSON. */

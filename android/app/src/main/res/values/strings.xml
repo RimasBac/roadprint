@@ -168,7 +168,7 @@
     <string name="style_print">Print</string>
     <string name="backdrop_night_sky">Night sky</string>
     <string name="backdrop_bright_sky">Bright sky</string>
-    <string name="backdrop_your_photo">Your photo</string>
+    <string name="backdrop_your_photo">Photo or video</string>
     <string name="backdrop_clear">Clear</string>
     <string name="details">Details</string>
     <string name="share_sticker">Share sticker</string>
@@ -199,6 +199,7 @@
     <string name="making_video">Making your video…</string>
     <string name="video_failed">The video couldn\'t be made. Share the picture instead.</string>
     <string name="share_video_preview">RoadPrint trip video</string>
+    <string name="share_detail_road">Road sign</string>
 
     <!-- Terrain card (Pro) -->
     <string name="style_terrain">Terrain</string>

@@ -24,7 +24,8 @@ internal object Core {
     external fun delete(id: String)
     external fun importFile(file: ByteArray, name: String): ByteArray
     external fun defaultUnit(region: String): ByteArray
-    external fun shareCard(id: String, unit: String, style: String, areaFormat: String, timeZone: String): ByteArray
+    external fun shareCard(id: String, unit: String, style: String, areaFormat: String, timeZone: String,
+                           hideElevation: Boolean, hidden: ByteArray): ByteArray
     external fun myMap(unit: String, filter: ByteArray, pro: Boolean, width: Double, timeZone: String): ByteArray
     external fun myMapCard(unit: String, filter: ByteArray, pro: Boolean, timeZone: String): ByteArray
     /** The Year Card for `year` (0: this season, Dec–Jan); `scene` false skips the heat scene. */

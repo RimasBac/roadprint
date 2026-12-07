@@ -96,10 +96,11 @@ public func coreOverview(_ env: Env, _ thiz: jobject?, _ unit: jstring?) -> jbyt
 
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_shareCard")
 public func coreShareCard(_ env: Env, _ thiz: jobject?, _ id: jstring?, _ unit: jstring?, _ style: jstring?,
-                          _ areaFormat: jstring?, _ timeZone: jstring?) -> jbyteArray? {
+                          _ areaFormat: jstring?, _ timeZone: jstring?, _ hideElevation: jboolean, _ hidden: jbyteArray?) -> jbyteArray? {
     bytes(env) {
         try core.shareCard(id: string(env, id), unit: string(env, unit), style: string(env, style),
-                           areaFormat: string(env, areaFormat), timeZone: string(env, timeZone))
+                           areaFormat: string(env, areaFormat), timeZone: string(env, timeZone),
+                           hideElevation: hideElevation != 0, hidden: data(env, hidden))
     }
 }
 
