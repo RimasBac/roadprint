@@ -179,6 +179,19 @@
     <string name="card_most_driven">Most driven: %1$s · %2$s</string>
     <string name="share_my_map">Share my map</string>
     <string name="share_map_preview">RoadPrint map</string>
+
+    <!-- Year card -->
+    <string name="year_card_title">Your %1$s year card</string>
+    <string name="year_card_my_road">My road</string>
+    <string name="year_card_tracked_since">Tracked in RoadPrint · since %1$s</string>
+    <string name="year_card_highest">Highest point · %1$s</string>
+    <string name="year_card_highest_named">Highest point · %1$s · %2$s</string>
+    <string name="year_card_too_few">Your %1$s year card needs at least 3 trips from %2$s.</string>
+    <string name="year_card_show_map">Show map</string>
+    <string name="year_card_map_note">Your map shows the roads you drive. Check your company\'s social media rules.</string>
+    <string name="year_card_made_with">Made with RoadPrint</string>
+    <string name="year_card_banner_title">Your %1$s on the road</string>
+    <string name="year_card_banner_action">Make your year card</string>
     <string name="format">Format</string>
     <string name="format_picture">Picture</string>
     <string name="format_video">Video</string>

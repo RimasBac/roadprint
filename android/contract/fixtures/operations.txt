@@ -10,6 +10,7 @@ shareCard.print
 myMap.free
 myMap.pro
 myMapCard.pro
+yearCard.2026
 printLayout.light
 terrainPlan
 exportNames

@@ -8,6 +8,11 @@ struct HomeView: View {
     @Environment(\.appEnvironment) private var environment
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    /// The year whose Year Card banner the driver closed (0: none).
+    @AppStorage("RPYearCardDismissedYear") private var dismissedYear = 0
+    @State private var yearCard: YearCardYear?
+
+    struct YearCardYear: Identifiable { let year: Int; var id: Int { year } }
 
     var body: some View {
         content(model)
@@ -45,6 +50,7 @@ struct HomeView: View {
         }
         .background(Color.RP.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(item: $yearCard) { YearCardSheet(year: $0.year) }
         .overlay {
             if model.isFinishing {
                 ProgressView("Finishing your trip…")
@@ -157,6 +163,9 @@ struct HomeView: View {
                     .font(RPType.body)
                     .foregroundStyle(Color.RP.textSecondary)
                     .accessibilityIdentifier("homeEmpty")
+            }
+            if let year = YearCardClock.offeredYear(tripDates: model.rows.map(\.date)), dismissedYear != year {
+                YearCardBanner(year: year, open: { yearCard = YearCardYear(year: year) }, close: { dismissedYear = year })
             }
             Text("Career · \(TripFormatting.distance(meters: environment.profile.startingCareerDistanceMeters + model.rows.reduce(0) { $0 + $1.distanceMeters }, unit: environment.profile.distanceUnit))")
                 .font(RPType.body)

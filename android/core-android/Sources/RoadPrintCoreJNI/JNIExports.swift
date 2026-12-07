@@ -117,6 +117,12 @@ public func coreMyMapCard(_ env: Env, _ thiz: jobject?, _ unit: jstring?, _ filt
     bytes(env) { try core.myMapCard(unit: string(env, unit), filter: data(env, filter), pro: pro != 0, timeZone: string(env, timeZone)) }
 }
 
+@_cdecl("Java_com_rimasbac_roadprint_core_Core_yearCard")
+public func coreYearCard(_ env: Env, _ thiz: jobject?, _ unit: jstring?, _ year: jint, _ scene: jboolean,
+                         _ timeZone: jstring?) -> jbyteArray? {
+    bytes(env) { try core.yearCard(unit: string(env, unit), year: Int(year), scene: scene != 0, timeZone: string(env, timeZone)) }
+}
+
 /// Measures card text with the app's fonts: calls `Core.ink(text, family, weight, size, tracking)` → float[4]
 /// (x, width, top, bottom). Used only on the calling JNI thread, inside one export.
 final class JNIMeasurer: CardTextMeasuring, @unchecked Sendable {

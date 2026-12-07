@@ -125,11 +125,21 @@ struct MyMapScreen: View {
     @State private var filter = MapFilter()
     @State private var maxCount = 0
     @State private var showShare = false
+    @State private var yearCard: HomeView.YearCardYear?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: RPSpace.l) {
                 header
+                if let year = YearCardClock.offeredYear(tripDates: (storedTrips ?? []).map(\.date)) {
+                    Button {
+                        yearCard = HomeView.YearCardYear(year: year)
+                    } label: {
+                        Text("Your \(String(year)) year card", comment: "Year card: sheet title and the My map row; the placeholder is the year.")
+                    }
+                    .buttonStyle(.rpSecondary)
+                    .accessibilityIdentifier("myMapYearCardRow")
+                }
                 if let trips {
                     if trips.isEmpty, let stored = storedTrips, !stored.isEmpty {
                         outsideWindow
@@ -159,6 +169,7 @@ struct MyMapScreen: View {
             }
         }
         .sheet(item: $paywall) { PaywallSheet(trigger: $0, artTrips: storedTrips) }
+        .sheet(item: $yearCard) { YearCardSheet(year: $0.year) }
         .sheet(isPresented: $showShare) {
             if let trips {
                 MyMapShareSheet(trips: shown(trips), caption: subtitle, unit: unit)

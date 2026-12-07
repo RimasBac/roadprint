@@ -31,6 +31,8 @@ public struct HeatTripInfo: Sendable, Equatable {
     public var mainRoad: MainRoad?
     /// Nil only for a trip with no position at all.
     public var area: HeatWorldArea?
+    /// The trip's highest point (the Year Card's "Highest point").
+    public var summit: RoutePoint?
 
     /// "I-80": the main road's name, which the road filter uses.
     public var road: String? { mainRoad.map(TripDisplay.roadName) }
@@ -47,13 +49,14 @@ public struct HeatTripInfo: Sendable, Equatable {
         }
         self.init(id: trip.id, date: trip.startedAt ?? trip.createdAt, distanceMeters: trip.summary?.distanceMeters ?? 0,
                   segments: segments, regions: trip.places?.regions ?? [], countries: trip.places?.countries ?? [],
-                  mainRoad: trip.mainRoad, area: area)
+                  mainRoad: trip.mainRoad, area: area, summit: route.summit)
     }
 
     public init(id: UUID, date: Date, distanceMeters: Double, segments: [RouteSegment], regions: [PlaceRef],
-                countries: [PlaceRef], mainRoad: MainRoad?, area: HeatWorldArea?) {
+                countries: [PlaceRef], mainRoad: MainRoad?, area: HeatWorldArea?, summit: RoutePoint? = nil) {
         self.id = id; self.date = date; self.distanceMeters = distanceMeters; self.segments = segments
         self.regions = regions; self.countries = countries; self.mainRoad = mainRoad; self.area = area
+        self.summit = summit
     }
 }
 

@@ -2747,6 +2747,138 @@
           }
         }
       }
+    },
+    "Made with RoadPrint": {
+      "comment": "Year card: text sent with the picture, before the app's link.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made with RoadPrint"
+          }
+        }
+      }
+    },
+    "My road": {
+      "comment": "Year card title, before the year: MY ROAD · 2026.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My road"
+          }
+        }
+      }
+    },
+    "Tracked in RoadPrint · since %@": {
+      "comment": "Year card, under the big number: the distance counts only trips recorded since this month and year, e.g. since Nov 2026.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tracked in RoadPrint · since %@"
+          }
+        }
+      }
+    },
+    "Highest point · %@ · %@": {
+      "comment": "Year card: the year's highest point, its height and the pass's name, e.g. Highest point · 7,238 ft · Donner Summit.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highest point · %@ · %@"
+          }
+        }
+      }
+    },
+    "Highest point · %@": {
+      "comment": "Year card: the year's highest point and its height.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highest point · %@"
+          }
+        }
+      }
+    },
+    "Your %@ year card needs at least 3 trips from %@.": {
+      "comment": "Year card sheet when the year has fewer than 3 trips; both placeholders are the year.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %@ year card needs at least 3 trips from %@."
+          }
+        }
+      }
+    },
+    "Show map": {
+      "comment": "Year card sheet: switch that draws the year's roads on the card.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show map"
+          }
+        }
+      }
+    },
+    "Your map shows the roads you drive. Check your company's social media rules.": {
+      "comment": "Year card sheet, under the Show map switch.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your map shows the roads you drive. Check your company's social media rules."
+          }
+        }
+      }
+    },
+    "Your %@ year card": {
+      "comment": "Year card: sheet title and the My map row; the placeholder is the year.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %@ year card"
+          }
+        }
+      }
+    },
+    "Your %@ on the road": {
+      "comment": "Drive tab banner title; the placeholder is the year.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your %@ on the road"
+          }
+        }
+      }
+    },
+    "Make your year card": {
+      "comment": "Drive tab banner, under its title.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make your year card"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
