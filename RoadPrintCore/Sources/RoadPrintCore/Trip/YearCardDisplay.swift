@@ -6,11 +6,6 @@ import Foundation
 public struct YearCardDisplay: Sendable, Codable, Equatable {
     /// The card is offered only for a year with at least this many trips.
     public static let minimumTrips = 3
-    /// "Show map" starts off below this many states, regions or countries…
-    public static let minimumPlaces = 3
-    /// …or when one road carries at least this share of the trips (a regular lane). Three quarters, not half:
-    /// an over-the-road driver often runs one interstate on half their trips, and the map is the card's picture.
-    public static let laneShare = 0.75
     /// A highest point lower than this is shown only when it is a named pass.
     public static let minimumSummitMeters = 1_000.0
     public static let mapHeight = MyMapCardDisplay.mapHeight
@@ -39,8 +34,6 @@ public struct YearCardDisplay: Sendable, Codable, Equatable {
     /// The road most trips were on, when at least two were.
     public var topRoad: MyMapDisplay.TopRoadRow?
     public var highestPoint: HighestPoint?
-    /// "Show map" on or off when the sheet opens.
-    public var defaultShowMap: Bool
     public var mapHeight: Double
     public var heat: HeatScene?
     public var labels: [MyMapCardDisplay.Label]
@@ -83,9 +76,14 @@ public struct YearCardDisplay: Sendable, Codable, Equatable {
         return HighestPoint(altitudeMeters: best.altitude.rounded(), name: name)
     }
 
-    /// Whether "Show map" starts on: the year crosses enough places and no single road dominates it.
-    public static func defaultShowMap(placeCount: Int, topRoadTrips: Int, tripCount: Int) -> Bool {
-        placeCount >= minimumPlaces && Double(topRoadTrips) < laneShare * Double(tripCount)
+    /// The 3D Year Card (board, 2026-12-08: an option next to the map, Pro like the Terrain card): the year's road
+    /// network (the heat map's lines, each stretch once) draped on the relief. `.flat` so trips without altitude (most
+    /// Android recordings) still lie on the land. Nil when the year has no road to frame.
+    public static func terrainRequest(trips stored: [HeatTripInfo], year: Int, calendar: Calendar) -> TerrainRequest? {
+        let trips = yearTrips(stored, year: year, calendar: calendar)
+        let lines = HeatMap.make(routes: trips.map(\.segments)).lines.filter { $0.points.count > 1 }
+        guard !lines.isEmpty else { return nil }
+        return TerrainRequest(mode: .flat, route: lines.map { RouteSegment(points: $0.points) }, places: [])
     }
 
     /// The card for `year` (0: this season's year, if the season is open). `scene: false` skips the heat
@@ -114,7 +112,6 @@ public struct YearCardDisplay: Sendable, Codable, Equatable {
                 ? MyMapDisplay.TopRoadRow(road: $0.road, name: $0.name, trips: $0.trips, distance: unit.displayValue(meters: $0.meters))
                 : nil },
             highestPoint: highestPoint(trips.compactMap(\.summit)),
-            defaultShowMap: defaultShowMap(placeCount: count?.count ?? 0, topRoadTrips: top?.trips ?? 0, tripCount: trips.count),
             mapHeight: mapHeight, heat: heat, labels: heat.map { MyMapCardDisplay.labels($0.map, crossed: crossed) } ?? [])
     }
 }

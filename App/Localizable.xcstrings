@@ -2808,18 +2808,6 @@
         }
       }
     },
-    "Show map": {
-      "comment": "Year card sheet: switch that draws the year's roads on the card.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show map"
-          }
-        }
-      }
-    },
     "Your map shows the roads you drive. Check your company's social media rules.": {
       "comment": "Year card sheet, under the Show map switch.",
       "extractionState": "manual",
@@ -2924,6 +2912,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Distance and stats"
+          }
+        }
+      }
+    },
+    "3D": {
+      "comment": "Year card sheet: the style that drapes the year's roads on the land in 3D.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D"
           }
         }
       }

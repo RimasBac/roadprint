@@ -229,6 +229,8 @@ if [ "$month" = "12" ] || [ "$month" = "01" ]; then
   shot 15-year-card-banner 8
   if tap_text "Make your year card"; then
     shot 16-year-card-sheet 10
+    # 3D: the year's roads on the relief (downloads the area's elevation tiles).
+    if tap_text "3D"; then shot 16b-year-card-3d 45; else echo "::warning::no 3D option on the Year Card"; fi
     tap_text "Done" || true
     sleep 1
   else

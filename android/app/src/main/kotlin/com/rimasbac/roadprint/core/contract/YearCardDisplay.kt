@@ -20,7 +20,6 @@ data class YearCardDisplay(
     val since: Long? = null,
     val topRoad: MyMapDisplay.TopRoadRow? = null,
     val highestPoint: HighestPoint? = null,
-    val defaultShowMap: Boolean,
     val mapHeight: Double,
     val heat: HeatScene? = null,
     val labels: List<MyMapCardDisplay.Label>,

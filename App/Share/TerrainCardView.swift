@@ -26,6 +26,8 @@ struct TerrainPrepared: @unchecked Sendable {
     let summit: TerrainSummitLabel?
     let content: TerrainCardContent
     let zoom: Int
+    /// A road network (the 3D Year Card) rather than one trip: no dotted gaps between its roads, no start and end.
+    var network = false
 }
 
 enum TerrainCardPipeline {
@@ -137,7 +139,7 @@ enum TerrainCardArt {
         let W = T.Export.width, H = T.Export.height
         context.draw(Image(decorative: card.relief, scale: 1), in: CGRect(x: 0, y: 0, width: W * scale, height: H * scale))
         scrims(scale: scale, in: &context)
-        if !card.ribbon.isEmpty { ribbon(card.ribbon, scale: scale, in: &context) }
+        if !card.ribbon.isEmpty { ribbon(card.ribbon, network: card.network, scale: scale, in: &context) }
         shaded(scale: scale, in: &context) { layer in
             places(card, scale: scale, in: &layer)
             if let summit = card.summit { self.summit(summit, card: card, scale: scale, in: &layer) }
@@ -165,10 +167,10 @@ enum TerrainCardArt {
                                                          startPoint: CGPoint(x: 0, y: bottom.minY), endPoint: CGPoint(x: 0, y: bottom.maxY)))
     }
 
-    private static func ribbon(_ points: [TerrainRibbonPoint], scale: CGFloat, in context: inout GraphicsContext) {
+    private static func ribbon(_ points: [TerrainRibbonPoint], network: Bool, scale: CGFloat, in context: inout GraphicsContext) {
         // The core splits the ribbon into solid, x-ray and dotted runs (`TerrainRibbonRuns`).
         let R = T.Ribbon.self, split = TerrainRibbonRuns(points)
-        let visible = split.visible, hidden = split.hidden, gaps = split.gaps
+        let visible = split.visible, hidden = split.hidden, gaps = network ? [] : split.gaps
         let color = Color(cardHex: R.color)
         func strokes(_ runs: [[CardPoint]], _ shading: GraphicsContext.Shading, _ style: StrokeStyle, in ctx: inout GraphicsContext) {
             for run in runs { ctx.stroke(CardDraw.polyline(run, scale), with: shading, style: style) }
@@ -194,7 +196,8 @@ enum TerrainCardArt {
         }
         strokes(visible, .color(Color(cardHex: R.Casing.color, opacity: R.Casing.opacity)), CardDraw.stroke(width: R.Casing.width, dash: nil, scale), in: &lifted)
         strokes(visible, .color(color), CardDraw.stroke(width: R.width, dash: nil, scale), in: &lifted)
-        // The approximate start and end circles.
+        // The approximate start and end circles (a trip's only).
+        if network { return }
         let valid = points.filter { !($0.gap && $0.elevation == nil) }
         let E = R.Endpoint.self
         for p in [valid.first, valid.last].compactMap({ $0 }) {

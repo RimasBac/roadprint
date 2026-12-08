@@ -18,6 +18,8 @@ public struct TerrainCardStrings: Decodable, Sendable {
     public var summitKicker: String
     public var summitValue: String?
     public var summitName: String?
+    /// The whole title on one line instead of "from → to" (the 3D Year Card: "My road · 2026").
+    public var title: String?
 }
 
 extension AndroidCore {
@@ -45,7 +47,7 @@ extension AndroidCore {
             throw AndroidCoreError.badInput("land cover")
         }
         let render = TerrainCard.render(request, plan: plan, tiles: decoded, landCover: landCover)
-        let layout = Self.terrainLayout(render, request: request, strings: s, measurer: measurer)
+        let layout = Self.terrainLayout(render, request: request, strings: s, network: Self.isYear(id), measurer: measurer)
         let json = try JSONSerialization.data(withJSONObject: layout)
         var out = Data(capacity: 4 + json.count + render.rgba.count)
         let n = UInt32(json.count)
@@ -56,9 +58,22 @@ extension AndroidCore {
     }
 
     /// The request and plan, from the share summary only (iOS TerrainCardPipeline.prepare).
+    /// `id` "year:2026": the 3D Year Card, the year's road network (`YearCardDisplay.terrainRequest`).
+    static func isYear(_ id: String) -> Bool { id.hasPrefix("year:") }
+
     private func terrainRequest(id: String, timeZone: String) throws -> (TerrainRequest, TerrainPlan) {
-        let trip = try trip(id)
         let zone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "UTC")!
+        if Self.isYear(id) {
+            guard let year = Int(id.dropFirst(5)) else { throw AndroidCoreError.badInput("year") }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            let s = try current()
+            let trips = try blocking { try await s.store.allTrips() }.compactMap(HeatTripInfo.init)
+            guard let request = YearCardDisplay.terrainRequest(trips: trips, year: year, calendar: calendar),
+                  let plan = TerrainCard.plan(request) else { throw AndroidCoreError.badInput("no route") }
+            return (request, plan)
+        }
+        let trip = try trip(id)
         guard let summary = TripShareSummary.make(from: trip, options: ShareOptions(includeRoute: true, timeZone: zone)) else {
             throw AndroidCoreError.badInput("trip not processed")
         }
@@ -115,7 +130,8 @@ extension AndroidCore {
         return (runs.visible, runs.hidden, runs.gaps)
     }
 
-    static func terrainLayout(_ render: TerrainRender, request: TerrainRequest, strings s: TerrainCardStrings,
+    /// `network`: a road network (the 3D Year Card), drawn without dotted gaps between its roads or start and end.
+    static func terrainLayout(_ render: TerrainRender, request: TerrainRequest, strings s: TerrainCardStrings, network: Bool = false,
                               measurer: some CardTextMeasuring) -> [String: Any] {
         typealias T = CardTokens.Terrain
         func pts(_ run: [CardPoint]) -> [Double] { run.flatMap { [$0.x, $0.y] } }
@@ -125,15 +141,16 @@ extension AndroidCore {
         let one = "\(s.from) → \(s.to)"
         let width = T.Export.width - 2 * T.SafeArea.side
         let fits = measurer.ink(CardText.uppercased(one), style: CardTextStyle(T.Typography.title)).width <= width
-        let titleLines = (fits ? [one] : [s.from, "→ \(s.to)"]).prefix(Int(T.Layout.titleMaxLines)).map { cased(T.Typography.title, $0) }
+        let lines = s.title.map { [$0] } ?? (fits ? [one] : [s.from, "→ \(s.to)"])
+        let titleLines = lines.prefix(Int(T.Layout.titleMaxLines)).map { cased(T.Typography.title, $0) }
 
         let (visible, hidden, gaps) = terrainRuns(render.ribbon)
         let valid = render.ribbon.filter { !($0.gap && $0.elevation == nil) }
-        let ends = [valid.first, valid.last].compactMap { $0.map { [$0.position.x, $0.position.y] } }
+        let ends = network ? [] : [valid.first, valid.last].compactMap { $0.map { [$0.position.x, $0.position.y] } }
 
         var out: [String: Any] = [
             "width": render.width, "height": render.height, "zoom": render.zoom, "mode": request.mode.rawValue,
-            "ribbon": ["visible": visible.map(pts), "hidden": hidden.map(pts), "gaps": gaps.map(pts), "ends": ends],
+            "ribbon": ["visible": visible.map(pts), "hidden": hidden.map(pts), "gaps": network ? [] : gaps.map(pts), "ends": ends],
             "places": render.places.map { [$0.x, $0.y] },
             "text": [
                 "kicker": cased(T.Typography.kicker, s.date),

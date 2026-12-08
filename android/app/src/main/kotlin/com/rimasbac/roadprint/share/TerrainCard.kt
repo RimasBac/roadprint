@@ -69,6 +69,7 @@ import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
 import com.rimasbac.roadprint.core.contract.MainRoad
 import com.rimasbac.roadprint.core.contract.ShareCardDisplay
+import com.rimasbac.roadprint.core.contract.TerrainPlanResponse
 import com.rimasbac.roadprint.core.contract.TerrainMode
 import com.rimasbac.roadprint.core.contract.raw
 import com.rimasbac.roadprint.design.Fonts
@@ -138,13 +139,30 @@ fun rememberTerrainCard(tripId: String, card: ShareCardDisplay?, active: Boolean
 
 object TerrainCardPipeline {
     /** Plans the card, fetches its tiles, renders the relief and draws the overlays: the 1080 × 1920 picture. */
-    suspend fun prepare(context: Context, tripId: String, card: ShareCardDisplay, progress: (Double) -> Unit): Bitmap {
-        val plan = CoreRepo.terrainPlan(tripId)
+    suspend fun prepare(context: Context, tripId: String, card: ShareCardDisplay, progress: (Double) -> Unit): Bitmap =
+        make(context, tripId, card.mainRoad, progress) { plan -> strings(context, card, flat = plan.mode == TerrainMode.FLAT) }
+
+    /** The 3D Year Card (iOS YearCardSheet.prepareRelief): the year's roads on the relief, with the year's words in the
+     *  Terrain card's places: the "since" line as the kicker, MY ROAD · 2026, the distance, the most driven road's sign
+     *  and the trips and places as a chip. */
+    suspend fun prepareYear(context: Context, year: Int, texts: YearCardTexts, road: MainRoad?, progress: (Double) -> Unit): Bitmap =
+        make(context, "year:$year", road, progress) {
+            JSONObject().apply {
+                put("date", texts.heroLabel); put("from", ""); put("to", ""); put("title", "${texts.title} · ${texts.year}")
+                put("number", texts.distanceValue); put("unit", texts.distanceUnit); put("chips", JSONArray(listOf(texts.tripsLine)))
+                put("summitKicker", "")
+            }
+        }
+
+    /** Plans, fetches the tiles, renders the relief and draws the overlays for `id` (a trip, or "year:2026"). */
+    private suspend fun make(context: Context, id: String, road: MainRoad?, progress: (Double) -> Unit,
+                             strings: (TerrainPlanResponse) -> JSONObject): Bitmap {
+        val plan = CoreRepo.terrainPlan(id)
         val tiles = plan.tiles.map { t -> TerrainTileId(t[0], t[1], t[2]) }
         val packed = TerrainTiles.packed(context, tiles, progress)
-        val strings = strings(context, card, flat = plan.mode == TerrainMode.FLAT)
+        val words = strings(plan)
         val land = withContext(Dispatchers.IO) { TerrainPng.landCover(context) } ?: error("land cover")
-        val rendered = CoreRepo.terrainRender(tripId, strings.toString(), packed, land.rgb, land.width, land.height)
+        val rendered = CoreRepo.terrainRender(id, words.toString(), packed, land.rgb, land.width, land.height)
         return withContext(Dispatchers.Default) {
             val n = ByteBuffer.wrap(rendered, 0, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).int
             // The render's layout has no contract type yet (TerrainCardFacade.swift builds it as a dictionary): read as JSON.
@@ -152,7 +170,7 @@ object TerrainCardPipeline {
             val w = layout.getInt("width"); val h = layout.getInt("height")
             val relief = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             relief.copyPixelsFromBuffer(ByteBuffer.wrap(rendered, 4 + n, w * h * 4))
-            TerrainCardArt.render(context, layout, relief, card.mainRoad).also { relief.recycle() }
+            TerrainCardArt.render(context, layout, relief, road).also { relief.recycle() }
         }
     }
 
@@ -394,7 +412,7 @@ fun TerrainPreview(state: TerrainCardState, pro: Boolean) {
 }
 
 @Composable
-private fun TerrainPlaceholder(locked: Boolean, offline: Boolean, progress: Float?) {
+internal fun TerrainPlaceholder(locked: Boolean, offline: Boolean, progress: Float?) {
     val context = LocalContext.current
     Box(Modifier.fillMaxSize().background(Tokens.Night.background), contentAlignment = Alignment.Center) {
         terrainSample(context, blurred = !locked)?.let {

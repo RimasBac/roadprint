@@ -17,15 +17,17 @@ point, and the "Made with ROADPRINT" signature. It is RoadPrint's first marketin
 - **Season:** offered for year Y from Dec 1 of Y to Jan 31 of Y+1 (phone's time zone), every year.
 - **Offered** only with at least 3 trips in the year (tracked or imported), in the busiest part of the world.
 - **Never on the card:** speed, hours, distance per day or week, exact dates or times, home or yard, rankings, weather.
-- **Show map** starts off when the year crosses fewer than 3 states/regions or one road carries three quarters of the trips
-  (a regular lane); the note under it says to check the company's social media rules. Off keeps the land and labels.
+- **The map always shows the year's roads** (board, 2026-12-08: the Show map switch is gone); the note under the style
+  picker says to check the company's social media rules.
+- **Map or 3D:** 3D drapes the year's road network on the relief, like the Terrain card, and is Pro like it.
+  It downloads the area's elevation once (`YearCardDisplay.terrainRequest`, ADR 0006).
 - **Highest point** row only for a named pass (`NamedSummit`) or 1,000 m and higher.
 
 ## How it is built
 
 | Part | Where |
 |---|---|
-| Rules and display values | `RoadPrintCore/.../Trip/YearCardDisplay.swift` (`targetYear`, `yearTrips`, `offeredYear`, `highestPoint`, `defaultShowMap`, `make`); `HeatTripInfo.summit` |
+| Rules and display values | `RoadPrintCore/.../Trip/YearCardDisplay.swift` (`targetYear`, `yearTrips`, `offeredYear`, `highestPoint`, `terrainRequest`, `make`); `HeatTripInfo.summit` |
 | Android bridge | `AndroidCore.yearCard(unit:year:scene:timeZone:)` (year 0: this season; `scene` false: only `offered`), JNI `Core.yearCard`, `CoreRepo.yearCard`, contract `yearCard.2026` |
 | iOS | `App/Share/YearCard.swift` (texts, card, sheet, Drive banner), row on My map, banner on Drive |
 | Android | `share/YearCard.kt` (texts, card art, sheet, banner), row on My map, banner on Drive |

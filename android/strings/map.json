@@ -560,8 +560,12 @@
     "year_card_too_few": {
       "ios": "Your %@ year card needs at least 3 trips from %@."
     },
-    "year_card_show_map": {
-      "ios": "Show map"
+    "year_card_3d": {
+      "ios": "3D"
+    },
+    "year_card_3d_pro": {
+      "android": "3D · Pro",
+      "why": "iOS builds it from '%@ · Pro'"
     },
     "year_card_map_note": {
       "ios": "Your map shows the roads you drive. Check your company's social media rules."

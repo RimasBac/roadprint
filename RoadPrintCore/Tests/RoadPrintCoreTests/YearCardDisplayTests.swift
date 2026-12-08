@@ -91,17 +91,16 @@ private func card(_ trips: [HeatTripInfo], year: Int = 2026, now: String = "2026
     #expect(c.topRoad?.trips == 2)
 }
 
-@Test func theMapStartsOffForRegularLanesAndFewPlaces() {
-    #expect(!YearCardDisplay.defaultShowMap(placeCount: 2, topRoadTrips: 1, tripCount: 6))
-    #expect(!YearCardDisplay.defaultShowMap(placeCount: 3, topRoadTrips: 5, tripCount: 6))
-    #expect(YearCardDisplay.defaultShowMap(placeCount: 3, topRoadTrips: 4, tripCount: 6))
-    #expect(YearCardDisplay.defaultShowMap(placeCount: 6, topRoadTrips: 6, tripCount: 12))
-    let wide = [trip("2026-11-24", road: "80", regions: ["US-UT", "US-NV"]), trip("2026-12-02", road: "15", regions: ["US-CA"]),
-                trip("2026-12-09", road: "70", regions: ["US-CO"])]
-    #expect(card(wide).defaultShowMap)
-    let lane = [trip("2026-11-24", road: "35", regions: ["US-TX", "US-OK"]), trip("2026-12-02", road: "35", regions: ["US-TX"]),
-                trip("2026-12-09", road: "35", regions: ["US-KS"])]
-    #expect(!card(lane).defaultShowMap)
+@Test func theThreeDCardDrapesTheYearsRoadsOnTheLand() throws {
+    let trips = [trip("2026-11-24"), trip("2026-12-02", lat: 40.5, lon: -112), trip("2026-12-09", lat: 41, lon: -111.5),
+                 trip("2025-12-09", lat: 38, lon: -109)]
+    let request = try #require(YearCardDisplay.terrainRequest(trips: trips, year: 2026, calendar: chicago))
+    #expect(request.mode == .flat)
+    #expect(!request.route.isEmpty && request.route.allSatisfy { $0.points.count > 1 })
+    // only this year's roads
+    #expect(request.route.flatMap(\.points).allSatisfy { $0.latitude >= 39.9 })
+    #expect(TerrainCard.plan(request) != nil)
+    #expect(YearCardDisplay.terrainRequest(trips: trips, year: 2024, calendar: chicago) == nil)
 }
 
 @Test func theHighestPointIsNamedOrHighEnough() {
