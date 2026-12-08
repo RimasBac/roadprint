@@ -67,8 +67,7 @@ extension AndroidCore {
             guard let year = Int(id.dropFirst(5)) else { throw AndroidCoreError.badInput("year") }
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = zone
-            let s = try current()
-            let trips = try blocking { try await s.store.allTrips() }.compactMap(HeatTripInfo.init)
+            let trips = try heatTrips()
             guard let request = YearCardDisplay.terrainRequest(trips: trips, year: year, calendar: calendar),
                   let plan = TerrainCard.plan(request) else { throw AndroidCoreError.badInput("no route") }
             return (request, plan)
