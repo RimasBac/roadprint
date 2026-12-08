@@ -560,11 +560,16 @@ enum PrintArranger {
             }
         }
         func dy(_ b: PrintBlock) -> Double { arrangement.offsets[b] ?? 0 }
-        items = items.filter { !hidden.contains($0.shape.block) }.map {
+        // a hidden header leaves the wordmark where it was: the card never loses its brand
+        let isWordmark: (PrintShape) -> Bool = { shape in
+            if case .text(let t) = shape { return t.id == "wordmark" }
+            return false
+        }
+        items = items.filter { !hidden.contains($0.shape.block) || isWordmark($0.shape) }.map {
             let d = dy($0.shape.block)
             return d == 0 ? $0 : PrintItem(shape: $0.shape.moved(by: d), bounds: $0.bounds.offsetBy(dy: d))
         }
-        boxes = boxes.filter { !hidden.contains($0.block) }.map { var b = $0; b.rect = b.rect.offsetBy(dy: dy(b.block)); return b }
+        boxes = boxes.filter { !hidden.contains($0.block) || $0.name == "wordmark" }.map { var b = $0; b.rect = b.rect.offsetBy(dy: dy(b.block)); return b }
         let glow = hidden.contains(.route) ? [] : raw.glow.map { $0.map { CardPoint(x: $0.x, y: $0.y + dy(.route)) } }
         var fill: PrintArea?
         if let f = raw.elevationFill, !hidden.contains(.elevation) {
@@ -572,7 +577,7 @@ enum PrintArranger {
             fill = PrintArea(runs: f.runs.map { $0.map { CardPoint(x: $0.x, y: $0.y + d) } }, top: f.top + d, bottom: f.bottom + d)
         }
         var ranges: [PrintBlock: ClosedRange<Double>] = [:]
-        for it in items {
+        for it in items where !hidden.contains(it.shape.block) {
             let b = it.shape.block, r = it.bounds
             if let old = ranges[b] { ranges[b] = min(old.lowerBound, r.minY)...max(old.upperBound, r.maxY) } else { ranges[b] = r.minY...r.maxY }
         }

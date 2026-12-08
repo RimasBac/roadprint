@@ -30,7 +30,7 @@ internal object Core {
     external fun myMapCard(unit: String, filter: ByteArray, pro: Boolean, timeZone: String): ByteArray
     /** The Year Card for `year` (0: this season, Dec–Jan); `scene` false skips the heat scene. */
     external fun yearCard(unit: String, year: Int, scene: Boolean, timeZone: String): ByteArray
-    external fun printLayout(id: String, strings: ByteArray, ink: String, hideElevation: Boolean, hiddenStats: ByteArray, timeZone: String): ByteArray
+    external fun printLayout(id: String, strings: ByteArray, ink: String, hiddenBlocks: ByteArray, hiddenStats: ByteArray, timeZone: String): ByteArray
     external fun exportNames(): ByteArray
     /** The Terrain card's tiles for the trip's area: `{"mode", "zoom", "tiles": [[z, x, y]]}`. */
     external fun terrainPlan(id: String, timeZone: String): ByteArray

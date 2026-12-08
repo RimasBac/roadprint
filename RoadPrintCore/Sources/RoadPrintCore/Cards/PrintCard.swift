@@ -23,7 +23,8 @@ public enum PrintLayoutMode: String, Sendable, CaseIterable, Codable {
 
 /// The four blocks a driver can move or hide in the editor (README "Editor concept").
 public enum PrintBlock: String, Sendable, CaseIterable, Codable {
-    /// Wordmark, title, date and road sign (sticker: wordmark and sign sit with the route block).
+    /// Wordmark, title, date and road sign (sticker: wordmark and sign sit with the route block). Hidden, it
+    /// leaves the wordmark: the card never loses its brand (board, 2026-12-08).
     case header
     /// Route, rings, area labels and the highest-point dot.
     case route
@@ -176,15 +177,13 @@ public enum PrintCard {
         PrintArranger.move(block, by: dy, in: arrangement, layout: layout)
     }
 
-    /// Whether the driver may hide `block` now: the header (with the wordmark) never; the route and
-    /// the stats not both; the elevation strip always.
+    /// Whether the driver may hide `block` now: the elevation strip always; the header, the route and the
+    /// stats unless `block` is the last of the three still shown (board, 2026-12-08: Details switches the
+    /// card's parts off whole). The wordmark stays when the header goes.
     public static func canHide(_ block: PrintBlock, in arrangement: PrintArrangement) -> Bool {
-        switch block {
-        case .header: false
-        case .elevation: true
-        case .route: !arrangement.hidden.contains(.stats)
-        case .stats: !arrangement.hidden.contains(.route)
-        }
+        guard block != .elevation else { return true }
+        let parts: [PrintBlock] = [.header, .route, .stats]
+        return parts.contains { $0 != block && !arrangement.hidden.contains($0) }
     }
 
     /// The shadow recipe for `ink` (light: `print.shadow`; dark: `print.inkDark.shadow`), and its colour.

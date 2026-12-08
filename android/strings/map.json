@@ -603,6 +603,12 @@
     "share_detail_elevation": {
       "ios": "Elevation graph"
     },
+    "share_part_header": {
+      "ios": "Title and date"
+    },
+    "share_part_stats": {
+      "ios": "Distance and stats"
+    },
     "// 8": "Terrain card (Pro)",
     "style_terrain": {
       "ios": "Terrain"

@@ -201,6 +201,8 @@
     <string name="share_video_preview">RoadPrint trip video</string>
     <string name="share_detail_road">Road sign</string>
     <string name="share_detail_elevation">Elevation graph</string>
+    <string name="share_part_header">Title and date</string>
+    <string name="share_part_stats">Distance and stats</string>
 
     <!-- Terrain card (Pro) -->
     <string name="style_terrain">Terrain</string>

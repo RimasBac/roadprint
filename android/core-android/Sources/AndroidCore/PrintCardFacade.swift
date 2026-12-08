@@ -22,7 +22,8 @@ extension AndroidCore {
     /// The Print card laid out by the core (`PrintCard.layout`, full layout) for `ink` ("light"/"dark"), from the
     /// trip's share summary and the app's `strings`. `measurer` measures with the app's fonts. → the shapes in draw
     /// order, the glow runs, the elevation fill and the colours and shadow recipe, all in export pixels (1080 × 1920).
-    public func printLayout(id: String, strings: Data, ink: String, hideElevation: Bool, hiddenStats: [String],
+    /// `hiddenBlocks`: the parts switched off in Details (`PrintBlock` raw values: header, route, elevation, stats).
+    public func printLayout(id: String, strings: Data, ink: String, hiddenBlocks: [String], hiddenStats: [String],
                             timeZone: String, measurer: some CardTextMeasuring) throws -> Data {
         let trip = try trip(id)
         let zone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "UTC")!
@@ -39,7 +40,8 @@ extension AndroidCore {
             stats: s.stats.filter { $0.count == 2 && !hiddenStats.contains($0[0]) }.map { (label: $0[0], value: $0[1]) },
             elevationKicker: s.elevationKicker, summitLabel: s.summitLabel, signAspect: s.signAspect)
         let layout = PrintCard.layout(input, ink: printInk, mode: .full,
-                                      arrangement: PrintArrangement(hidden: hideElevation ? [.elevation] : []), measurer: measurer)
+                                      arrangement: PrintArrangement(hidden: Set(hiddenBlocks.compactMap(PrintBlock.init(rawValue:)))),
+                                      measurer: measurer)
         return try JSONSerialization.data(withJSONObject: Self.encode(layout))
     }
 

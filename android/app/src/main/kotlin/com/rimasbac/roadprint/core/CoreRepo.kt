@@ -263,9 +263,10 @@ object CoreRepo {
         get() = prefs.getInt("yearCardDismissedYear", 0)
         set(value) = prefs.edit().putInt("yearCardDismissedYear", value).apply()
 
-    /** The core's Print card layout for `ink` ("light"/"dark"). `strings` as PrintCardContent.strings builds it. */
-    suspend fun printLayout(id: String, strings: String, ink: String, hideElevation: Boolean, hiddenStats: List<String>): PrintLayoutResponse = call {
-        Contract.decode<PrintLayoutResponse>(Core.printLayout(id, strings.toByteArray(), ink, hideElevation,
+    /** The core's Print card layout for `ink` ("light"/"dark"). `strings` as PrintCardContent.strings builds it;
+     *  `hiddenBlocks` the parts switched off in Details (header, route, elevation, stats). */
+    suspend fun printLayout(id: String, strings: String, ink: String, hiddenBlocks: List<String>, hiddenStats: List<String>): PrintLayoutResponse = call {
+        Contract.decode<PrintLayoutResponse>(Core.printLayout(id, strings.toByteArray(), ink, JSONArray(hiddenBlocks).toString().toByteArray(),
             JSONArray(hiddenStats).toString().toByteArray(), java.util.TimeZone.getDefault().id))
     }
 

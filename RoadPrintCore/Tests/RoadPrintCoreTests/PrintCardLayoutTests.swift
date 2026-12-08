@@ -376,14 +376,32 @@ func printCardMoveClampsAtNeighboursAndTheSafeArea(mode: PrintLayoutMode) throws
 }
 
 @Test func printCardCanHideRules() {
-    #expect(!PrintCard.canHide(.header, in: .standard))
-    #expect(!PrintCard.canHide(.header, in: PrintArrangement(hidden: [.route])))
+    #expect(PrintCard.canHide(.header, in: .standard))
+    #expect(PrintCard.canHide(.header, in: PrintArrangement(hidden: [.route])))
+    #expect(!PrintCard.canHide(.header, in: PrintArrangement(hidden: [.route, .stats])))
     #expect(PrintCard.canHide(.elevation, in: .standard))
-    #expect(PrintCard.canHide(.elevation, in: PrintArrangement(hidden: [.route])))
+    #expect(PrintCard.canHide(.elevation, in: PrintArrangement(hidden: [.header, .route, .stats])))
     #expect(PrintCard.canHide(.route, in: .standard) && PrintCard.canHide(.stats, in: .standard))
-    #expect(!PrintCard.canHide(.route, in: PrintArrangement(hidden: [.stats])))
-    #expect(!PrintCard.canHide(.stats, in: PrintArrangement(hidden: [.route])))
+    #expect(PrintCard.canHide(.route, in: PrintArrangement(hidden: [.stats])))
+    #expect(PrintCard.canHide(.stats, in: PrintArrangement(hidden: [.route])))
+    #expect(!PrintCard.canHide(.route, in: PrintArrangement(hidden: [.header, .stats])))
+    #expect(!PrintCard.canHide(.stats, in: PrintArrangement(hidden: [.header, .route, .elevation])))
     #expect(PrintCard.canHide(.route, in: PrintArrangement(hidden: [.elevation])))
+}
+
+@Test(arguments: PrintInk.allCases)
+func printCardHiddenHeaderKeepsOnlyTheWordmark(ink: PrintInk) throws {
+    let full = layout(try i80(), ink, .full, .standard)
+    let l = layout(try i80(), ink, .full, PrintArrangement(hidden: [.header]))
+    let t = texts(l)
+    // the wordmark stays where it was; the title, date, arrow and sign go
+    #expect(t["wordmark"]?.baseline == texts(full)["wordmark"]?.baseline)
+    #expect(t["title"] == nil && t["date"] == nil)
+    #expect(!l.art.contains { if case .sign = $0 { true } else { false } })
+    #expect(!l.art.contains { if case .arrow = $0 { true } else { false } })
+    #expect(l.blocks[.header] == nil)
+    #expect(l.blocks[.route] != nil && l.blocks[.stats] != nil)
+    #expect(l.issues.isEmpty, "\(l.issues)")
 }
 
 @Test(arguments: PrintInk.allCases)

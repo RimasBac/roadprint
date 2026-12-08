@@ -52,7 +52,8 @@ tap_text "Road Atlas"
 shot 2c-share-road-atlas 4
 tap_text "Print"
 shot 2c2-share-print 6
-# Details (one list for every style): switch the elevation graph off, then on again.
+# Print Details: the card's parts, each switched off whole. The elevation graph off, then on again; then the title
+# (the wordmark stays) and the stats off together, then both back.
 if tap_text "Details" && tap_text "Elevation graph"; then
   adb shell input keyevent 4
   shot 2c2b-share-print-no-elevation 5
@@ -60,6 +61,14 @@ if tap_text "Details" && tap_text "Elevation graph"; then
   sleep 3
 else
   echo "::warning::no Details item for the elevation graph"
+fi
+if tap_text "Details" && tap_text "Title and date" && tap_text "Distance and stats"; then
+  adb shell input keyevent 4
+  shot 2c2c-share-print-map-only 5
+  tap_text "Details" && tap_text "Title and date" && tap_text "Distance and stats" && adb shell input keyevent 4
+  sleep 3
+else
+  echo "::warning::no Details items for the Print parts"
 fi
 tap_text "Bright sky"
 shot 2c3-share-print-bright 5

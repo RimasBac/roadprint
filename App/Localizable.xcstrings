@@ -2903,6 +2903,30 @@
           }
         }
       }
+    },
+    "Title and date": {
+      "comment": "Print card Details: show the top part (title, date and road sign; the wordmark stays).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title and date"
+          }
+        }
+      }
+    },
+    "Distance and stats": {
+      "comment": "Print card Details: show the big distance and the stats row.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Distance and stats"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
