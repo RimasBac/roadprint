@@ -445,7 +445,7 @@ enum TerrainRenderer {
                             } else {
                                 raw[k * 3] = 128; raw[k * 3 + 1] = 128; raw[k * 3 + 2] = 128; rmin = 128
                             }
-                            let sea = h <= 0 && !flat
+                            let sea = h <= 0
                             let hp = max(h, 0)
                             hv[k] = hp
                             if !sea { landHeights.append(hp) }
@@ -473,7 +473,9 @@ enum TerrainRenderer {
         func blend(_ mountain: Double, _ flatLand: Double) -> Double { flatness > 0 ? mountain + (flatLand - mountain) * flatness : mountain }
         let span = max(rawSpan, blend(TT.Land.minSpanMeters, fl.minSpanMeters))
         let ex = TT.Camera.Exaggeration.self
-        let k = flat ? 0 : min(max(ex.targetReliefRatio * cam.groundWidth / (span * cosEl), ex.min), blend(ex.max, fl.exaggerationMax))
+        // `.flat` (no usable recorded altitude) gets the same relief; only its route is drawn on the ground (board,
+        // 2026-12-08, ADR 0001 amendment): the land-cover-only plane looked broken next to a trip with altitude.
+        let k = min(max(ex.targetReliefRatio * cam.groundWidth / (span * cosEl), ex.min), blend(ex.max, fl.exaggerationMax))
         let hbase = pLo
 
         // ---- light, colour, water, route light, haze, sky fade; screen positions ----
@@ -527,7 +529,7 @@ enum TerrainRenderer {
                 // light
                 var light = SIMD3<Double>(repeating: 1)
                 var occ = 1.0
-                if !flat {
+                do {
                     let dzdx = k * Double(gxs[idx]) / pxm, dzdy = -k * Double(gys[idx]) / pxm
                     let nx = -dzdx, ny = -dzdy
                     let len = (nx * nx + ny * ny + 1).squareRoot()
@@ -541,7 +543,7 @@ enum TerrainRenderer {
                 var g = lum + (c0 - lum) * lcTok.saturation
                 g = pointwiseMin(pointwiseMax(g, SIMD3(repeating: 0)), SIMD3(repeating: 1))
                 var c = SIMD3(pow(g.x, lcTok.gamma), pow(g.y, lcTok.gamma), pow(g.z, lcTok.gamma)) * (lcTok.brightness * 255)
-                let snow = flat ? 0 : smoothstep(TT.Snow.startMeters, TT.Snow.fullMeters, h) * TT.Snow.opacity
+                let snow = smoothstep(TT.Snow.startMeters, TT.Snow.fullMeters, h) * TT.Snow.opacity
                 c = c * (1 - snow) + snowArr * snow
                 if flatness > 0 { c = c * (1 - flatness) + TerrainRenderer.heightColor(h, low: pLo, span: rawSpan, ramp: ramp) * flatness }
                 c = c * light * occ
@@ -671,7 +673,15 @@ enum TerrainRenderer {
                     let segmentStart = pi == 0 && !ribbon.isEmpty
                     let rec = validAltitude(pt.altitude)
                     if flat {
-                        ribbon.append(TerrainRibbonPoint(position: project(x, y, hbase), gap: segmentStart, hidden: false, elevation: rec))
+                        // On the ground (the DEM), hidden behind nearer hills as usual; never an `elevation`, so never
+                        // a summit or a recorded height.
+                        let ground = heightAt(x, y)
+                        var hidden = false
+                        for t in 1..<steps {
+                            let tm = Double(t) * stepM
+                            if heightAt(x, y - tm) * k - (ground * k + tm * tanEl) > bias { hidden = true; break }
+                        }
+                        ribbon.append(TerrainRibbonPoint(position: project(x, y, ground), gap: segmentStart, hidden: hidden, elevation: nil))
                         continue
                     }
                     guard let zz = rec else {
