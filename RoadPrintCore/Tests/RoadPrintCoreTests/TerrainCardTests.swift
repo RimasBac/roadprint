@@ -259,17 +259,20 @@ private typealias TT = CardTokens.Terrain
     #expect(TerrainCard.summitLabel(render: r, kicker: "k", value: "v", name: nil, measurer: FakeMeasurer()) == nil)
 }
 
-@Test func flatModeHasNoRelief() throws {
+@Test func flatModeDrapesTheRouteOnTheRelief() throws {
     let req = TerrainRequest(mode: .flat, route: route, places: [])
     let plan = try #require(TerrainCard.plan(req))
     #expect(plan == scene.plan)
     let r = TerrainCard.render(req, plan: plan, tiles: scene.tiles, landCover: landCover)
-    #expect(r.exaggeration == 0)
+    // The same relief as a trip with altitude (board, 2026-12-08), but no recorded height anywhere.
+    #expect(r.exaggeration == scene.render.exaggeration)
+    #expect(r.exaggeration > 0)
     #expect(r.summitIndex == nil)
+    #expect(r.ribbon.allSatisfy { $0.elevation == nil })
     #expect(r.ribbon.count == route.flatMap(\.points).count)
-    #expect(r.ribbon.allSatisfy { !$0.hidden })
-    // Only the segment break is a gap; the point without altitude still sits on the plane.
+    // Only the segment break is a gap; the point without altitude still sits on the ground.
     #expect(r.ribbon.filter(\.gap).count == 1)
+    #expect(TerrainCard.summitLabel(render: r, kicker: "k", value: "v", name: nil, measurer: FakeMeasurer()) == nil)
 }
 
 @Test func missingTilesRenderAsSeaLevel() throws {
