@@ -283,9 +283,9 @@ public enum CardTokens {
             public static let titleMaxLines: Double = 2.0
             /// Padding around the route bbox, fraction of extent per side
             public static let routePadding: Double = 0.16
-            public static let numberBaseline: Double = 1462.0
+            public static let numberBaseline: Double = 1382.0
             public static let unitGap: Double = 18.0
-            public static let chipTop: Double = 1500.0
+            public static let chipTop: Double = 1420.0
             public static let chipHeight: Double = 72.0
             public static let chipGap: Double = 16.0
             public static let chipPaddingX: Double = 28.0

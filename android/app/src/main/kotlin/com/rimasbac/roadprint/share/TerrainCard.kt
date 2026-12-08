@@ -229,6 +229,12 @@ object TerrainCardArt {
             places(lc, layout, t)
             layout.optJSONObject("summit")?.let { summit(lc, it, t) }
             type(context, lc, layout.getJSONObject("text"), t, road)
+            // "Made with ROADPRINT" as on every other card (iOS TerrainCardView, board 2026-12-08): centred at 1550 px,
+            // on this layer so it gets the type's soft shadow.
+            lc.save()
+            lc.scale(w / ShareCardArt.WIDTH, h / ShareCardArt.HEIGHT)
+            ShareCardArt.signature(context, lc, context.getString(R.string.card_made_with), Tokens.Night.accentText, Tokens.Night.textSecondary)
+            lc.restore()
         }
         // iOS: a shadow of radius 2·(blur + spread), whose Gaussian sigma is half that radius.
         val ts = t.getJSONObject("textShadow")
