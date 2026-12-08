@@ -106,13 +106,19 @@ struct TerrainCardView: View {
     var body: some View {
         let card = self.card
         let scale = M.size.width / CardTokens.Terrain.Export.width
-        Canvas { context, _ in
-            TerrainCardArt.draw(card, scale: scale, in: &context)
-        } symbols: {
-            if let road = card.content.road {
-                let size = CardTokens.Terrain.Layout.roadSignSize
-                RoadSign(road: road, height: size * scale, detailHeight: size).tag(TerrainCardArt.signSymbol)
+        ZStack(alignment: .topLeading) {
+            Canvas { context, _ in
+                TerrainCardArt.draw(card, scale: scale, in: &context)
+            } symbols: {
+                if let road = card.content.road {
+                    let size = CardTokens.Terrain.Layout.roadSignSize
+                    RoadSign(road: road, height: size * scale, detailHeight: size).tag(TerrainCardArt.signSymbol)
+                }
             }
+            // "Made with ROADPRINT" as on every other card (board, 2026-12-08): centred at 1550 px under the chips,
+            // with a soft shadow like the card's type.
+            CardPlace.signature(word: Color.RP.Night.accentText, caption: Color.RP.Night.textSecondary)
+                .shadow(color: Color.RP.Night.background.opacity(0.8), radius: 4)
         }
         .frame(width: M.size.width, height: M.size.height)
         .environment(\.colorScheme, .dark)
