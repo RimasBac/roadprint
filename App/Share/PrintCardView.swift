@@ -167,26 +167,30 @@ enum PrintCardContent {
     }
 
     @MainActor
+    /// `hidden`: the share sheet's Details (`ShareCardDetail` raw values): those stats and the road sign are left out.
     static func input(summary: TripShareSummary, unit: DistanceUnit, startLabel: String?, endLabel: String?,
-                      careerMeters: Double?, locale: Locale = .current) -> PrintCardInput {
+                      careerMeters: Double?, locale: Locale = .current, hidden: Set<String> = []) -> PrintCardInput {
         let distance = ShareCardText.distance(meters: summary.distanceMeters, unit: unit, locale: locale)
         let (from, to) = title(places: summary.places, startLabel: startLabel, endLabel: endLabel)
         let altitude = summary.summitAltitudeMeters.map { TripMapView.altitudeText($0, unit: unit) }
-        var stats: [(label: String, value: String)] = [
-            (String(localized: "Moving time", comment: "Print card: stat label over the driving time."),
-             TripFormatting.duration(seconds: summary.movingTimeSeconds)),
-        ]
-        if let count = ShareCardText.placeCount(summary.places) {
+        var stats: [(label: String, value: String)] = []
+        if !hidden.contains(ShareCardDetail.duration.rawValue) {
+            stats.append((String(localized: "Moving time", comment: "Print card: stat label over the driving time."),
+                          TripFormatting.duration(seconds: summary.movingTimeSeconds)))
+        }
+        if let count = ShareCardText.placeCount(summary.places), !hidden.contains(ShareCardDetail.places.rawValue) {
             stats.append((count.noun, count.count.formatted(.number.locale(locale))))
         }
-        if let careerMeters {
+        let showsCareer = careerMeters != nil && !hidden.contains(ShareCardDetail.career.rawValue)
+        if showsCareer, let careerMeters {
             stats.append((unit == .miles ? String(localized: "Career miles", comment: "Print card: stat label over the career distance in miles.")
                                          : String(localized: "Career km", comment: "Print card: stat label over the career distance in kilometres."),
                           unit.displayValue(meters: careerMeters).formatted(.number.precision(.fractionLength(0)).locale(locale))))
-        } else if let altitude, summary.route?.contains(where: { $0.points.contains { $0.altitude != nil } }) == true {
+        } else if let altitude, !hidden.contains(ShareCardDetail.summit.rawValue),
+                  summary.route?.contains(where: { $0.points.contains { $0.altitude != nil } }) == true {
             stats.append((String(localized: "Highest point", comment: "Print card: stat label over the highest altitude."), altitude))
         }
-        let sign = summary.mainRoad.map { road -> Double? in
+        let sign = (hidden.contains(ShareCardDetail.road.rawValue) ? nil : summary.mainRoad).map { road -> Double? in
             let height: CGFloat = 44
             let width = RoadSign.width(road, height: height, detailHeight: height * ShareCardMetrics.exportScale)
             return width > 0 ? Double(width / height) : nil

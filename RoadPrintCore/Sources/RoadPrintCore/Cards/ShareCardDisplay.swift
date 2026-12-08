@@ -94,6 +94,32 @@ public struct ShareCardElevationShape: Sendable, Codable, Equatable {
 }
 
 /// Everything a map card shows, as values the app turns into text with its own strings.
+/// What the share sheet's Details can switch off, the same list for Night Highway, Road Atlas and Print (board,
+/// 2026-12-08): the elevation graph, the road sign, the moving time, the places count, the highest point and (Print
+/// with a career) the career distance.
+public enum ShareCardDetail: String, Sendable, Codable, CaseIterable {
+    case elevation, road, duration, places, summit, career
+
+    /// The Detail that hides this Night Highway chip.
+    public static func of(_ chip: ShareCardDisplay.Chip) -> ShareCardDetail {
+        switch chip {
+        case .duration: .duration
+        case .places: .places
+        case .altitude: .summit
+        }
+    }
+
+    /// The Detail that hides this Road Atlas stat; nil for the distance, which always shows.
+    public static func of(_ stat: ShareCardDisplay.Stat) -> ShareCardDetail? {
+        switch stat {
+        case .distance: nil
+        case .hours: .duration
+        case .places: .places
+        case .summit: .summit
+        }
+    }
+}
+
 public struct ShareCardDisplay: Sendable, Codable, Equatable {
     public enum Chip: String, Sendable, Codable { case duration, places, altitude }
     /// The Road Atlas stats, left to right.
@@ -166,16 +192,17 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
         return [startLabel ?? refs.first?.name ?? "", endLabel ?? refs.last?.name ?? ""]
     }
 
-    /// The Details key that hides the road sign; chips and stats are hidden by their raw values.
-    public static let roadDetail = "road"
+    /// The Details key that hides the road sign (`ShareCardDetail.road`).
+    public static let roadDetail = ShareCardDetail.road.rawValue
 
-    /// `hideElevation` and `hidden` are the map cards' Details (board, 2026-12-07): the elevation strip goes and the
-    /// layout closes up as for a trip without altitude; `hidden` drops chips and stats by raw value, and the road sign
-    /// with `roadDetail`. The altitude chip's rule looks at the chips before hiding, so hiding never adds one.
+    /// `hideElevation` and `hidden` are the share cards' Details (board, 2026-12-07/08), one set of `ShareCardDetail`
+    /// raw values for every style: the elevation strip goes and the layout closes up as for a trip without altitude;
+    /// "duration", "places" and "summit" drop the matching chip (Night Highway) or stat (Road Atlas); "road" drops the
+    /// sign. The altitude chip's rule looks at the chips before hiding, so hiding never adds one.
     public static func make(summary: TripShareSummary, style: ShareCardStyleID, unit: DistanceUnit, places: PlaceIndex?,
                             startLabel: String? = nil, endLabel: String? = nil,
                             hideElevation: Bool = false, hidden: Set<String> = []) -> ShareCardDisplay {
-        let elevation = hideElevation ? nil : summary.route
+        let elevation = hideElevation || hidden.contains(ShareCardDetail.elevation.rawValue) ? nil : summary.route
             .flatMap { ElevationProfile.make(segments: $0, summit: summary.summit, unit: unit, tripDistanceMeters: summary.distanceMeters) }
             .flatMap(ShareCardElevationShape.make)
         let layout = ShareCardGeometry.map(style, hasElevation: elevation != nil)
@@ -198,8 +225,8 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
         var stats: [Stat] = [.distance, .hours]
         if count != nil { stats.append(.places) }
         if altitude != nil { stats.append(.summit) }
-        chips.removeAll { hidden.contains($0.rawValue) }
-        stats.removeAll { hidden.contains($0.rawValue) }
+        chips.removeAll { hidden.contains(ShareCardDetail.of($0).rawValue) }
+        stats.removeAll { ShareCardDetail.of($0).map { hidden.contains($0.rawValue) } ?? false }
         let road = hidden.contains(roadDetail) ? nil : summary.mainRoad
 
         return ShareCardDisplay(

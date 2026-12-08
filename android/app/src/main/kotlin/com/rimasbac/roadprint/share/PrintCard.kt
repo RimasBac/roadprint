@@ -168,12 +168,14 @@ object PrintAssets {
 /** The words of the Print card (iOS PrintCardContent.input), from the core's share-card values. */
 object PrintCardContent {
     /** (label, value) stats, in order: moving time, places, highest point. */
-    fun stats(context: Context, card: ShareCardDisplay): List<Pair<String, String>> {
-        val out = mutableListOf(context.getString(R.string.moving_time) to Format.duration(card.movingSeconds))
+    /** The stats, without those switched off in Details (`hidden`: ShareCardDetail raw values, iOS PrintCardContent). */
+    fun stats(context: Context, card: ShareCardDisplay, hidden: Collection<String> = emptyList()): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        if ("duration" !in hidden) out += context.getString(R.string.moving_time) to Format.duration(card.movingSeconds)
         card.placeCount?.let { count ->
-            out += CardTexts.noun(context, card.placeNoun.orEmpty()) to NumberFormat.getIntegerInstance().format(count)
+            if ("places" !in hidden) out += CardTexts.noun(context, card.placeNoun.orEmpty()) to NumberFormat.getIntegerInstance().format(count)
         }
-        altitude(context, card)?.let { if (card.routeHasAltitude) out += context.getString(R.string.highest_point) to it }
+        altitude(context, card)?.let { if (card.routeHasAltitude && "summit" !in hidden) out += context.getString(R.string.highest_point) to it }
         return out
     }
 
@@ -181,7 +183,7 @@ object PrintCardContent {
         card.summitAltitude?.let { Format.altitude(context, it, card.altitudeUnit.raw()) }
 
     /** The request's words for the core's Print layout (built here as JSON; the layout comes back typed). */
-    fun strings(context: Context, card: ShareCardDisplay): JSONObject {
+    fun strings(context: Context, card: ShareCardDisplay, hidden: Collection<String> = emptyList()): JSONObject {
         val day = card.day
         val utc = TimeZone.getTimeZone("UTC")
         val date = Calendar.getInstance(utc).apply { clear(); set(day.year, day.month - 1, day.day, 12, 0) }.time
@@ -189,7 +191,7 @@ object PrintCardContent {
         val dateText = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"), locale).apply { timeZone = utc }.format(date)
         val miles = card.unit == DistanceUnit.MILES
         val title = card.printTitle
-        val road = card.mainRoad
+        val road = card.mainRoad.takeIf { "road" !in hidden }
         val signAspect = road?.let {
             val w = RoadSignSpec.width(context, it.network.raw(), it.ref, 44f, 132f)
             if (w > 0) w / 44f else null
@@ -199,7 +201,7 @@ object PrintCardContent {
             put("startLabel", card.startLabel.orEmpty()); put("endLabel", card.endLabel.orEmpty())
             put("distanceValue", NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(card.distance))
             put("distanceUnit", context.getString(if (miles) R.string.miles else R.string.unit_km).uppercase(locale))
-            put("stats", JSONArray().apply { stats(context, card).forEach { (l, v) -> put(JSONArray().put(l).put(v)) } })
+            put("stats", JSONArray().apply { stats(context, card, hidden).forEach { (l, v) -> put(JSONArray().put(l).put(v)) } })
             put("elevationKicker", context.getString(R.string.elevation))
             put("summitLabel", context.getString(R.string.print_summit_label, altitude(context, card) ?: ""))
             signAspect?.let { put("signAspect", it.toDouble()) }

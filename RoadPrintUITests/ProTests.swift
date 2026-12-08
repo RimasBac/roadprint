@@ -96,7 +96,7 @@ final class ProTests: XCTestCase {
         // Print is free: on the night sky by default, the backdrop row, and the editor.
         app.buttons["shareStyle.print"].tap()
         XCTAssertFalse(paywall.waitForExistence(timeout: 3), "Print is free")
-        let details = app.buttons["printDetailsMenu"]
+        let details = app.buttons["cardDetailsMenu"]
         XCTAssertTrue(details.waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["shareCardButton"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["printBackdrop.nightSky"].isSelected, "night sky by default")
@@ -112,7 +112,7 @@ final class ProTests: XCTestCase {
         shot(app, "share-print-clear")
         // Details: switch the elevation strip off (the block editor is gone).
         details.tap()
-        let elevation = app.buttons["Elevation"]
+        let elevation = app.buttons["Elevation graph"]
         XCTAssertTrue(elevation.waitForExistence(timeout: 5))
         elevation.tap()
         XCTAssertTrue(app.buttons["shareCardButton"].waitForExistence(timeout: 20))
