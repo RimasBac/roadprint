@@ -155,12 +155,10 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val areaFormat = stringResource(R.string.area_label)
     val cards = remember { mutableStateMapOf<String, Pair<ShareCardDisplay, CardTexts>>() }
-    // The cards as first made (their Details items), and what is switched off in Details: one set of ShareCardDetail
-    // keys for Night Highway and Road Atlas (iOS mapHidden), and Print's parts switched off whole (iOS printHidden,
-    // PrintBlock raw values; board 2026-12-08).
+    // The cards as first made (whether the trip has an elevation graph), and the parts switched off whole in Details:
+    // one set for Night Highway, Road Atlas and Print (iOS cardHidden, ShareCardParts keys; board 2026-12-08).
     val fullCards = remember { mutableStateMapOf<String, ShareCardDisplay>() }
-    val mapHidden = remember { androidx.compose.runtime.mutableStateListOf<String>() }
-    val printHidden = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    val cardHidden = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     val pager = rememberPagerState { styles.size }
     var sharing by remember { mutableStateOf(false) }
     val print = remember { PrintState() }
@@ -212,26 +210,28 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
         }
     }
     // Details for Night Highway and Road Atlas: remake both with the parts switched off (and drop their videos).
-    LaunchedEffect(mapHidden.toList()) {
+    LaunchedEffect(cardHidden.toList()) {
         if (fullCards.isEmpty()) return@LaunchedEffect
-        val hidden = mapHidden.toList()
+        val hidden = cardHidden.toList()
         for (s in listOf("nightHighway", "roadAtlas")) {
             runCatching {
-                CoreRepo.shareCard(tripId, s, areaFormat, hideElevation = "elevation" in hidden, hidden = hidden - "elevation")
+                CoreRepo.shareCard(tripId, s, areaFormat, hideElevation = "elevation" in hidden, hidden = emptyList())
             }.onSuccess {
-                cards[s] = it to CardTexts.make(context, it)
+                // The map off: the card keeps its layout, with nothing drawn where the map was (iOS prepareMapCard).
+                val card = if ("route" in hidden) it.copy(scene = null) else it
+                cards[s] = card to CardTexts.make(context, card, hidden)
                 videos.remove(s)
             }
         }
     }
     val printCard = cards["print"]?.first
-    LaunchedEffect(printCard, print.backdrop, print.photo, printHidden.toList()) {
+    LaunchedEffect(printCard, print.backdrop, print.photo, cardHidden.toList()) {
         val card = printCard ?: return@LaunchedEffect
         print.preparing = true
         val backdrop = print.backdrop
         val ink = backdrop.ink(print.photo)
         val layout = runCatching {
-            CoreRepo.printLayout(tripId, PrintCardContent.strings(context, card).toString(), ink, printHidden.toList(), emptyList())
+            CoreRepo.printLayout(tripId, PrintCardContent.strings(context, card).toString(), ink, cardHidden.toList(), emptyList())
         }.getOrNull()
         if (layout == null) { print.preparing = false; return@LaunchedEffect }
         print.layout = layout
@@ -278,7 +278,7 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
                 }
                 // Details (disabled until the card is laid out), then Share, or a spinner while it is made.
                 Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
-                    PrintDetailsMenu(context, fullCards["print"] ?: printCard, printHidden, enabled = print.layout != null, Modifier.weight(1f))
+                    CardDetailsMenu(context, "print", fullCards["print"] ?: printCard, cardHidden, enabled = print.layout != null, Modifier.weight(1f))
                     val layout = print.layout
                     if (layout == null || print.preparing) SpinnerSlot(Modifier.weight(1f))
                     else PrimaryButton(stringResource(when {
@@ -307,7 +307,7 @@ private fun ShareSheetContent(tripId: String, onDone: () -> Unit) {
                 val made = videos[style]
                 when {
                     !video -> Row(horizontalArrangement = Arrangement.spacedBy(Tokens.Space.s.dp)) {
-                        CardDetailsMenu(context, fullCards[style], mapHidden, enabled = true, Modifier.weight(1f))
+                        CardDetailsMenu(context, style, fullCards[style], cardHidden, enabled = true, Modifier.weight(1f))
                         if (currentCard == null) SpinnerSlot(Modifier.weight(1f))
                         else PrimaryButton(stringResource(R.string.share), Modifier.weight(1f), enabled = !sharing) {
                             sharing = true
@@ -533,48 +533,39 @@ private fun FormatPicker(options: List<String>, selected: Int, onSelect: (Int) -
     }
 }
 
-/** "Details" for Night Highway and Road Atlas (iOS cardDetailsMenu): one list, the same words on both, and one set of
- *  choices (`hidden`, ShareCardDetail keys) that applies to both (board, 2026-12-08). */
-@Composable
-private fun CardDetailsMenu(context: Context, full: ShareCardDisplay?, hidden: MutableList<String>, enabled: Boolean, modifier: Modifier) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        SecondaryButton(stringResource(R.string.details), Modifier.fillMaxWidth(), enabled = enabled && full != null) { open = true }
-        if (full != null) DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val items = buildList {
-                if (full.elevation != null || full.routeHasAltitude) add("elevation" to context.getString(R.string.share_detail_elevation))
-                if (full.mainRoad != null) add("road" to context.getString(R.string.share_detail_road))
-                add("duration" to context.getString(R.string.moving_time))
-                if (full.placeCount != null) add("places" to CardTexts.noun(context, full.placeNoun.orEmpty()).replaceFirstChar { it.titlecase() })
-                if (full.summitAltitude != null) add("summit" to context.getString(R.string.highest_point))
-            }
-            for ((key, label) in items) {
-                val off = key in hidden
-                DetailToggle(label, shown = !off) { if (off) hidden.remove(key) else hidden.add(key) }
-            }
-        }
-    }
-}
+/** The style's parts top to bottom (core ShareCardParts.parts): Night Highway has no title. */
+private fun cardParts(style: String) =
+    if (style == "nightHighway") listOf("route", "elevation", "stats") else listOf("header", "route", "elevation", "stats")
 
-/** "Details" for Print (iOS printDetailsMenu): the card's parts top to bottom, each switched off whole (board,
- *  2026-12-08). The elevation graph is listed only when the trip has one; the last of the title, map and stats stays on
- *  (core PrintCard.canHide), and the wordmark stays when the title goes. `hidden`: PrintBlock raw values. */
+/** Whether `part` may be switched off now (core ShareCardParts.canHide): the elevation graph always; the others unless
+ *  `part` is the last of the style's title, map and stats still shown. */
+private fun canHidePart(part: String, style: String, hidden: Collection<String>) =
+    part == "elevation" || cardParts(style).any { it != "elevation" && it != part && it !in hidden }
+
+/** "Details" for Night Highway, Road Atlas and Print (iOS cardDetailsMenu): the card's parts top to bottom, each
+ *  switched off whole, one set of choices (`hidden`, ShareCardParts keys) for all three (board, 2026-12-08). The
+ *  elevation graph is listed only when the trip has one; on Print the wordmark stays when the title goes. */
 @Composable
-private fun PrintDetailsMenu(context: Context, card: ShareCardDisplay?, hidden: MutableList<String>, enabled: Boolean, modifier: Modifier) {
+private fun CardDetailsMenu(context: Context, style: String, card: ShareCardDisplay?, hidden: MutableList<String>, enabled: Boolean,
+                            modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         SecondaryButton(stringResource(R.string.details), Modifier.fillMaxWidth(), enabled = enabled && card != null) { open = true }
         if (card != null) DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            val parts = buildList {
-                add("header" to context.getString(R.string.share_part_header))
-                add("route" to context.getString(R.string.route_map))
-                if (card.elevation != null || card.routeHasAltitude) add("elevation" to context.getString(R.string.share_detail_elevation))
-                add("stats" to context.getString(R.string.share_part_stats))
+            val hasElevation = card.elevation != null || card.routeHasAltitude
+            val parts = cardParts(style).mapNotNull { key ->
+                when (key) {
+                    "header" -> key to context.getString(R.string.share_part_header)
+                    "route" -> key to context.getString(R.string.route_map)
+                    "elevation" -> if (hasElevation) key to context.getString(R.string.share_detail_elevation) else null
+                    else -> key to context.getString(R.string.share_part_stats)
+                }
             }
             for ((key, label) in parts) {
                 val off = key in hidden
-                val last = !off && key != "elevation" && listOf("header", "route", "stats").none { it != key && it !in hidden }
-                DetailToggle(label, shown = !off, enabled = !last) { if (off) hidden.remove(key) else hidden.add(key) }
+                DetailToggle(label, shown = !off, enabled = off || canHidePart(key, style, hidden)) {
+                    if (off) hidden.remove(key) else hidden.add(key)
+                }
             }
         }
     }

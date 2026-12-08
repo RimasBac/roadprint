@@ -2868,18 +2868,6 @@
         }
       }
     },
-    "Road sign": {
-      "comment": "Share card Details: show the main road's sign.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Road sign"
-          }
-        }
-      }
-    },
     "Photo or video": {
       "comment": "Share sheet, Print: put the card on one of your photos or videos.",
       "extractionState": "manual",

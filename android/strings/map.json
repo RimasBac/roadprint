@@ -597,9 +597,6 @@
     "share_video_preview": {
       "ios": "RoadPrint trip video"
     },
-    "share_detail_road": {
-      "ios": "Road sign"
-    },
     "share_detail_elevation": {
       "ios": "Elevation graph"
     },

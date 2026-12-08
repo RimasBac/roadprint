@@ -110,6 +110,10 @@ struct ShareCardContent: Equatable, Sendable {
     var summitAltitude: String?
     /// Drawn as its road sign.
     var mainRoad: MainRoad?
+    /// Details (board, 2026-12-08): Road Atlas's title, date and sign; the distance with its stats (Night Highway:
+    /// the number, the places line, the sign and chips; Road Atlas: the rule and the stats row).
+    var showsHeader = true
+    var showsStats = true
     /// "Donner Summit" when the highest point is a known pass (`NamedSummit`).
     var summitName: String?
 
@@ -259,35 +263,6 @@ enum ShareCardText {
     }
 }
 
-extension ShareCardText {
-    /// The share sheet's Details items, one list for Night Highway, Road Atlas and Print (board, 2026-12-08): the key
-    /// (`ShareCardDetail`) and the menu's word, the same on every style. Only what this trip has.
-    static func detailItems(summary: TripShareSummary, hasElevation: Bool, careerMeters: Double?,
-                            unit: DistanceUnit) -> [(key: String, label: String)] {
-        var items: [(key: String, label: String)] = []
-        if hasElevation {
-            items.append((ShareCardDetail.elevation.rawValue,
-                          String(localized: "Elevation graph", comment: "Share card Details: show the elevation graph.")))
-        }
-        if summary.mainRoad != nil {
-            items.append((ShareCardDetail.road.rawValue, String(localized: "Road sign", comment: "Share card Details: show the main road's sign.")))
-        }
-        items.append((ShareCardDetail.duration.rawValue, String(localized: "Moving time", comment: "Print card: stat label over the driving time.")))
-        if let count = placeCount(summary.places) {
-            items.append((ShareCardDetail.places.rawValue, count.noun.prefix(1).uppercased() + count.noun.dropFirst()))
-        }
-        if summary.summitAltitudeMeters != nil {
-            items.append((ShareCardDetail.summit.rawValue, String(localized: "Highest point", comment: "Print card: stat label over the highest altitude.")))
-        }
-        if careerMeters != nil {
-            items.append((ShareCardDetail.career.rawValue,
-                          unit == .miles ? String(localized: "Career miles", comment: "Print card: stat label over the career distance in miles.")
-                                         : String(localized: "Career km", comment: "Print card: stat label over the career distance in kilometres.")))
-        }
-        return items
-    }
-}
-
 /// Puts card text at exact heights: by its first baseline, or by its top.
 @MainActor
 enum CardPlace {
@@ -403,36 +378,7 @@ struct ShareCard: View {
                 .clipped()
             }
             // The number at 1150 px, the places at 1222 px, the chips from 1262 px.
-            CardPlace.baseline(383.33 + shift, x: M.margin - 3) {
-                bigNumber(size: 100, unitSize: 26, tracking: -0.67, color: Night.text, unitColor: Night.accentText)
-            }
-            CardPlace.baseline(407.33 + shift) {
-                Text(content.subtitle)
-                    .font(.rpText(size: 14, weight: .semibold))
-                    .foregroundStyle(Night.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .frame(maxWidth: M.size.width - 2 * M.margin, alignment: .leading)
-            }
-            CardPlace.top(418 + shift) {
-                HStack(spacing: 5.3) {
-                    // The sign 88 px tall, the first chip 22 px to its right.
-                    if let road = content.mainRoad {
-                        RoadSign(road: road, height: 29.33, detailHeight: 88)
-                            .padding(.trailing, 2)
-                    }
-                    ForEach(content.chips, id: \.self) { chip in
-                        Text(chip)
-                            .font(.rpText(size: 11.5, weight: .medium))
-                            .foregroundStyle(Night.text)
-                            .padding(.horizontal, 11.3)
-                            .frame(height: M.chipHeight)
-                            .background(Night.land, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Night.border, lineWidth: 0.67))
-                    }
-                }
-                .frame(height: 29.33)
-            }
+            if content.showsStats { nightStats(shift: shift) }
             if let elevation {
                 // The strip from 1370 px, edge to edge, its amber running on to the bottom edge (board,
                 // 2026-12-07): art fills the band Stories and TikTok cover, the type stays above it.
@@ -445,6 +391,41 @@ struct ShareCard: View {
         }
     }
 
+    /// Night Highway's bottom panel: the number at 1150 px, the places at 1222 px, the sign and chips from 1262 px.
+    @ViewBuilder
+    private func nightStats(shift: CGFloat) -> some View {
+        CardPlace.baseline(383.33 + shift, x: M.margin - 3) {
+            bigNumber(size: 100, unitSize: 26, tracking: -0.67, color: Night.text, unitColor: Night.accentText)
+        }
+        CardPlace.baseline(407.33 + shift) {
+            Text(content.subtitle)
+                .font(.rpText(size: 14, weight: .semibold))
+                .foregroundStyle(Night.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: M.size.width - 2 * M.margin, alignment: .leading)
+        }
+        CardPlace.top(418 + shift) {
+            HStack(spacing: 5.3) {
+                // The sign 88 px tall, the first chip 22 px to its right.
+                if let road = content.mainRoad {
+                    RoadSign(road: road, height: 29.33, detailHeight: 88)
+                        .padding(.trailing, 2)
+                }
+                ForEach(content.chips, id: \.self) { chip in
+                    Text(chip)
+                        .font(.rpText(size: 11.5, weight: .medium))
+                        .foregroundStyle(Night.text)
+                        .padding(.horizontal, 11.3)
+                        .frame(height: M.chipHeight)
+                        .background(Night.land, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Night.border, lineWidth: 0.67))
+                }
+            }
+            .frame(height: 29.33)
+        }
+    }
+
     // MARK: Road Atlas
 
     private var roadAtlas: some View {
@@ -454,27 +435,7 @@ struct ShareCard: View {
         return ZStack(alignment: .topLeading) {
             Day.background
             // The header below the top 220 px: title at 300 px, date at 356 px, sign from 226 px.
-            CardPlace.baseline(100) {
-                Text(content.title)
-                    .font(display(30))
-                    .textCase(.uppercase)
-                    .foregroundStyle(Day.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .frame(maxWidth: M.size.width - 2 * M.margin - (content.mainRoad == nil ? 0 : 60), alignment: .leading)
-            }
-            CardPlace.baseline(118.67) {
-                Text(content.longDate)
-                    .font(.rpText(size: 11.5))
-                    .foregroundStyle(Day.textSecondary)
-                    .lineLimit(1)
-            }
-            if let road = content.mainRoad {
-                CardPlace.top(75.33, x: 0) {
-                    RoadSign(road: road, height: 40, detailHeight: 120)
-                        .frame(width: M.size.width - M.margin, alignment: .trailing)
-                }
-            }
+            if content.showsHeader { atlasHeader }
             if let scene {
                 Canvas { context, _ in
                     ShareCardArt.roadAtlas(scene, labels: labels, motion: motion, in: &context)
@@ -486,23 +447,7 @@ struct ShareCard: View {
                 .padding(.top, spec.top)
             }
             // The rule at 1212 px, the numbers at 1312 px, their labels at 1352 px.
-            CardPlace.top(404 + shift) {
-                Rectangle().fill(Day.text).frame(width: M.size.width - 2 * M.margin, height: 1)
-            }
-            CardPlace.baseline(437.33 + shift) {
-                statRow { stat in
-                    Text(stat.value).font(display(26)).foregroundStyle(Day.text)
-                }
-            }
-            CardPlace.baseline(450.67 + shift) {
-                statRow { stat in
-                    Text(stat.label)
-                        .font(.rpText(size: 7.5, weight: .semibold))
-                        .tracking(1.5)
-                        .textCase(.uppercase)
-                        .foregroundStyle(Day.textSecondary)
-                }
-            }
+            if content.showsStats { atlasStats(shift: shift) }
             if let elevation {
                 // Edge to edge and on to the bottom edge, like Night Highway.
                 CardPlace.top(Self.atlasStripTop, x: 0) {
@@ -511,6 +456,54 @@ struct ShareCard: View {
                 }
             }
             CardPlace.signature(word: Day.text, caption: Day.textSecondary)
+        }
+    }
+
+    /// Road Atlas's title, date and road sign.
+    @ViewBuilder
+    private var atlasHeader: some View {
+        CardPlace.baseline(100) {
+            Text(content.title)
+                .font(display(30))
+                .textCase(.uppercase)
+                .foregroundStyle(Day.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .frame(maxWidth: M.size.width - 2 * M.margin - (content.mainRoad == nil ? 0 : 60), alignment: .leading)
+        }
+        CardPlace.baseline(118.67) {
+            Text(content.longDate)
+                .font(.rpText(size: 11.5))
+                .foregroundStyle(Day.textSecondary)
+                .lineLimit(1)
+        }
+        if let road = content.mainRoad {
+            CardPlace.top(75.33, x: 0) {
+                RoadSign(road: road, height: 40, detailHeight: 120)
+                    .frame(width: M.size.width - M.margin, alignment: .trailing)
+            }
+        }
+    }
+
+    /// Road Atlas's rule and stats row: the rule at 1212 px, the numbers at 1312 px, their labels at 1352 px.
+    @ViewBuilder
+    private func atlasStats(shift: CGFloat) -> some View {
+        CardPlace.top(404 + shift) {
+            Rectangle().fill(Day.text).frame(width: M.size.width - 2 * M.margin, height: 1)
+        }
+        CardPlace.baseline(437.33 + shift) {
+            statRow { stat in
+                Text(stat.value).font(display(26)).foregroundStyle(Day.text)
+            }
+        }
+        CardPlace.baseline(450.67 + shift) {
+            statRow { stat in
+                Text(stat.label)
+                    .font(.rpText(size: 7.5, weight: .semibold))
+                    .tracking(1.5)
+                    .textCase(.uppercase)
+                    .foregroundStyle(Day.textSecondary)
+            }
         }
     }
 

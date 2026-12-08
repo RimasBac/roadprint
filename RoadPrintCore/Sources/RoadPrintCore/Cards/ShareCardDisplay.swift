@@ -244,3 +244,24 @@ public struct ShareCardDisplay: Sendable, Codable, Equatable {
             video: style.isMapCard && scene != nil ? CardVideoPlan.make(scene: scene) : nil)
     }
 }
+
+/// The parts the share sheet's Details switches off whole on Night Highway, Road Atlas and Print (board, 2026-12-08),
+/// named by `PrintBlock`: the title (with date and road sign), the route map, the elevation graph, and the distance
+/// with its stats. One choice applies to all three styles. Night Highway has no title.
+public enum ShareCardParts {
+    /// The style's parts, top to bottom.
+    public static func parts(_ style: ShareCardStyleID) -> [PrintBlock] {
+        switch style {
+        case .nightHighway: [.route, .elevation, .stats]
+        case .roadAtlas, .print: [.header, .route, .elevation, .stats]
+        case .terrain: []
+        }
+    }
+
+    /// Whether `part` may be switched off now: the elevation graph always; the others unless `part` is the last of
+    /// the style's title, map and stats still shown.
+    public static func canHide(_ part: PrintBlock, style: ShareCardStyleID, hidden: Set<PrintBlock>) -> Bool {
+        guard part != .elevation else { return true }
+        return parts(style).contains { $0 != .elevation && $0 != part && !hidden.contains($0) }
+    }
+}
