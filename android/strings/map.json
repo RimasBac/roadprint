@@ -600,6 +600,9 @@
     "share_detail_road": {
       "ios": "Road sign"
     },
+    "share_detail_elevation": {
+      "ios": "Elevation graph"
+    },
     "// 8": "Terrain card (Pro)",
     "style_terrain": {
       "ios": "Terrain"

@@ -223,7 +223,7 @@ enum ShareCardText {
         var chipKinds: [(ShareCardDisplay.Chip, String)] = [(.duration, duration)]
         if let count, count.count >= 2, let countText { chipKinds.append((.places, countText)) }
         if let altitude, chipKinds.count < 2 || summary.summit == nil { chipKinds.append((.altitude, altitude)) }
-        let chips = chipKinds.filter { !hidden.contains($0.0.rawValue) }.map(\.1)
+        let chips = chipKinds.filter { !hidden.contains(ShareCardDetail.of($0.0).rawValue) }.map(\.1)
 
         var statKinds: [(ShareCardDisplay.Stat, ShareCardContent.Stat)] = [
             (.distance, ShareCardContent.Stat(value: brag.value, label: brag.unit)),
@@ -240,7 +240,7 @@ enum ShareCardText {
                                                  comment: "Share card: under the highest altitude; the placeholder is the unit, e.g. ft summit."))))
             }
         }
-        let stats = statKinds.filter { !hidden.contains($0.0.rawValue) }.map(\.1)
+        let stats = statKinds.filter { kind in ShareCardDetail.of(kind.0).map { !hidden.contains($0.rawValue) } ?? true }.map(\.1)
 
         var longDate = ""
         if let date = date(summary.day) {
@@ -260,25 +260,29 @@ enum ShareCardText {
 }
 
 extension ShareCardText {
-    /// The map cards' Details items: the key `ShareCardDisplay.make` takes and the menu's word. Night Highway lists its
-    /// chips by what they say ("10h 22m"), Road Atlas its stats by their label ("Hours"), both the elevation and the sign.
-    static func detailItems(style: ShareCardStyle, summary: TripShareSummary, unit: DistanceUnit, altitude: String?,
-                            hasElevation: Bool) -> [(key: String, label: String)] {
-        let full = content(summary: summary, unit: unit, altitude: altitude)
+    /// The share sheet's Details items, one list for Night Highway, Road Atlas and Print (board, 2026-12-08): the key
+    /// (`ShareCardDetail`) and the menu's word, the same on every style. Only what this trip has.
+    static func detailItems(summary: TripShareSummary, hasElevation: Bool, careerMeters: Double?,
+                            unit: DistanceUnit) -> [(key: String, label: String)] {
         var items: [(key: String, label: String)] = []
         if hasElevation {
-            items.append(("elevation", String(localized: "Elevation", comment: "Print card Details: show the elevation strip.")))
+            items.append((ShareCardDetail.elevation.rawValue,
+                          String(localized: "Elevation graph", comment: "Share card Details: show the elevation graph.")))
         }
         if summary.mainRoad != nil {
-            items.append((ShareCardDisplay.roadDetail, String(localized: "Road sign", comment: "Share card Details: show the main road's sign.")))
+            items.append((ShareCardDetail.road.rawValue, String(localized: "Road sign", comment: "Share card Details: show the main road's sign.")))
         }
-        let display = ShareCardDisplay.make(summary: summary, style: style.core, unit: unit, places: nil)
-        if style == .roadAtlas {
-            for (kind, stat) in zip(display.stats, full.stats) {
-                items.append((kind.rawValue, stat.label.prefix(1).uppercased() + stat.label.dropFirst()))
-            }
-        } else {
-            for (kind, chip) in zip(display.chips, full.chips) { items.append((kind.rawValue, chip)) }
+        items.append((ShareCardDetail.duration.rawValue, String(localized: "Moving time", comment: "Print card: stat label over the driving time.")))
+        if let count = placeCount(summary.places) {
+            items.append((ShareCardDetail.places.rawValue, count.noun.prefix(1).uppercased() + count.noun.dropFirst()))
+        }
+        if summary.summitAltitudeMeters != nil {
+            items.append((ShareCardDetail.summit.rawValue, String(localized: "Highest point", comment: "Print card: stat label over the highest altitude.")))
+        }
+        if careerMeters != nil {
+            items.append((ShareCardDetail.career.rawValue,
+                          unit == .miles ? String(localized: "Career miles", comment: "Print card: stat label over the career distance in miles.")
+                                         : String(localized: "Career km", comment: "Print card: stat label over the career distance in kilometres.")))
         }
         return items
     }

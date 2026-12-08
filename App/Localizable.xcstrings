@@ -2891,6 +2891,18 @@
           }
         }
       }
+    },
+    "Elevation graph": {
+      "comment": "Share card Details: show the elevation graph.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elevation graph"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -52,6 +52,15 @@ tap_text "Road Atlas"
 shot 2c-share-road-atlas 4
 tap_text "Print"
 shot 2c2-share-print 6
+# Details (one list for every style): switch the elevation graph off, then on again.
+if tap_text "Details" && tap_text "Elevation graph"; then
+  adb shell input keyevent 4
+  shot 2c2b-share-print-no-elevation 5
+  tap_text "Details" && tap_text "Elevation graph" && adb shell input keyevent 4
+  sleep 3
+else
+  echo "::warning::no Details item for the elevation graph"
+fi
 tap_text "Bright sky"
 shot 2c3-share-print-bright 5
 # Terrain without Pro: the sample, "Terrain is part of Pro" and the unlock button.

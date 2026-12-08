@@ -71,7 +71,7 @@ private func i80Summary() throws -> TripShareSummary {
     #expect(night.chips == full.chips.filter { $0 != .duration })
     #expect(night.mainRoad == nil && night.mainRoadName == nil)
     #expect(night.routeHasAltitude == full.routeHasAltitude)
-    let atlas = ShareCardDisplay.make(summary: summary, style: .roadAtlas, unit: .miles, places: nil, hidden: ["hours", "summit"])
+    let atlas = ShareCardDisplay.make(summary: summary, style: .roadAtlas, unit: .miles, places: nil, hidden: ["duration", "summit"])
     #expect(atlas.stats == full.stats.filter { $0 != .hours && $0 != .summit })
     // Not hidden: the elevation stays as it was.
     #expect(atlas.elevation == ShareCardDisplay.make(summary: summary, style: .roadAtlas, unit: .miles, places: nil).elevation)
