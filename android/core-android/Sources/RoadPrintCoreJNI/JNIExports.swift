@@ -163,11 +163,12 @@ final class JNIMeasurer: CardTextMeasuring, @unchecked Sendable {
 
 @_cdecl("Java_com_rimasbac_roadprint_core_Core_printLayout")
 public func corePrintLayout(_ env: Env, _ thiz: jobject?, _ id: jstring?, _ strings: jbyteArray?, _ ink: jstring?,
-                            _ hideElevation: jboolean, _ hiddenStats: jbyteArray?, _ timeZone: jstring?) -> jbyteArray? {
+                            _ hiddenBlocks: jbyteArray?, _ hiddenStats: jbyteArray?, _ timeZone: jstring?) -> jbyteArray? {
     bytes(env) {
         guard let measurer = JNIMeasurer(env) else { throw AndroidCore.AndroidCoreError.badInput("measurer") }
         let hidden = (try? JSONSerialization.jsonObject(with: data(env, hiddenStats)) as? [String]) ?? []
-        return try core.printLayout(id: string(env, id), strings: data(env, strings), ink: string(env, ink), hideElevation: hideElevation != 0,
+        let blocks = (try? JSONSerialization.jsonObject(with: data(env, hiddenBlocks)) as? [String]) ?? []
+        return try core.printLayout(id: string(env, id), strings: data(env, strings), ink: string(env, ink), hiddenBlocks: blocks,
                                     hiddenStats: hidden, timeZone: string(env, timeZone), measurer: measurer)
     }
 }

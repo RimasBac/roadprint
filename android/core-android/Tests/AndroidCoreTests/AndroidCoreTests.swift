@@ -241,7 +241,7 @@ private struct FixedMeasurer: CardTextMeasuring {
             let core = try openCore(folder)
             let id = (try object(core.importFile(gpx(), fileName: "i80.gpx"))["ids"] as! [String])[0]
             let strings = #"{"from":"Utah","to":"California","date":"Wednesday, November 4","wordmark":"RoadPrint","startLabel":"Salt Lake City area","endLabel":"Sacramento area","distanceValue":"649","distanceUnit":"MILES","stats":[["Moving time","10h 22m"],["states","3"]],"elevationKicker":"Elevation","summitLabel":"Highest point · 7,238 ft","signAspect":1.0}"#
-            return try core.printLayout(id: id, strings: Data(strings.utf8), ink: "light", hideElevation: false, hiddenStats: ["states"],
+            return try core.printLayout(id: id, strings: Data(strings.utf8), ink: "light", hiddenBlocks: [], hiddenStats: ["states"],
                                         timeZone: "UTC", measurer: FixedMeasurer())
         }
         let o = try object(layout)

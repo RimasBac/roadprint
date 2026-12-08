@@ -36,10 +36,12 @@ struct ShareCardSheet: View {
     @State private var printFile: URL?
     /// The driver's video behind the Print card (its first frame is `printPhoto`); nil for a still photo.
     @State private var printVideo: URL?
-    /// What the driver switched off in Details (`ShareCardDetail` raw values): one set for Night Highway, Road Atlas
-    /// and Print (board, 2026-12-08), and the set the prepared map cards were made with.
+    /// What the driver switched off in Details (`ShareCardDetail` raw values): one set for Night Highway and Road
+    /// Atlas (board, 2026-12-08), and the set the prepared map cards were made with.
     @State private var mapHidden: Set<String> = []
     @State private var mapHiddenMade: Set<String> = []
+    /// The Print card's parts switched off whole in its Details (board, 2026-12-08).
+    @State private var printHidden: Set<PrintBlock> = []
     @State private var terrain: TerrainState = .idle
     @State private var terrainRetry = 0
 
@@ -64,7 +66,7 @@ struct ShareCardSheet: View {
     private struct PrintJob: Equatable {
         let backdrop: PrintBackdrop
         let photo: Int
-        let hidden: Set<String>
+        let hidden: Set<PrintBlock>
         let ready: Bool
     }
 
@@ -81,7 +83,7 @@ struct ShareCardSheet: View {
         let light: PrintCardLayout
         let dark: PrintCardLayout
         let road: MainRoad?
-        let hidden: Set<String>
+        let hidden: Set<PrintBlock>
 
         func layout(_ ink: PrintInk) -> PrintCardLayout { ink == .dark ? dark : light }
     }
@@ -159,8 +161,10 @@ struct ShareCardSheet: View {
             await prepare(style)
             if style.isMapCard, format == .video, !isLocked(.video) { await makeVideo() }
         }
-        .task(id: mapHidden) {
+        .task(id: printHidden) {
             await relayoutPrint()
+        }
+        .task(id: mapHidden) {
             guard mapHidden != mapHiddenMade else { return }
             for page in [ShareCardStyle.nightHighway, .roadAtlas] { cards[page] = nil; exported[page] = nil }
             video = nil
@@ -363,15 +367,22 @@ struct ShareCardSheet: View {
         }
     }
 
-    /// Details for Night Highway, Road Atlas and Print: one list and one set of choices for all three (board,
-    /// 2026-12-08). Switching an item off applies to every style.
+    /// Whether the trip has an elevation graph to show (the map cards' strip, the Print card's elevation block).
+    private var hasElevation: Bool {
+        guard let summary else { return false }
+        let unit = environment.profile.distanceUnit
+        return summary.route.flatMap {
+            ElevationProfile.make(segments: $0, summit: summary.summit, unit: unit, tripDistanceMeters: summary.distanceMeters)
+        }.flatMap(ShareCardElevation.make) != nil
+    }
+
+    /// Details for Night Highway and Road Atlas: one list and one set of choices for both (board, 2026-12-08).
+    /// Switching an item off applies to both styles.
     private var cardDetailsMenu: some View {
         Menu {
             if let summary {
                 let unit = environment.profile.distanceUnit
-                let hasElevation = summary.route.flatMap {
-                    ElevationProfile.make(segments: $0, summit: summary.summit, unit: unit, tripDistanceMeters: summary.distanceMeters)
-                }.flatMap(ShareCardElevation.make) != nil
+                let hasElevation = self.hasElevation
                 ForEach(ShareCardText.detailItems(summary: summary, hasElevation: hasElevation, careerMeters: careerMeters,
                                                   unit: unit), id: \.key) { item in
                     Toggle(isOn: Binding(get: { !mapHidden.contains(item.key) },
@@ -385,15 +396,55 @@ struct ShareCardSheet: View {
         }
         .menuStyle(.button)
         .buttonStyle(.rpSecondary)
-        .disabled(style == .print ? printCard == nil : cards[style] == nil)
+        .disabled(cards[style] == nil)
         .accessibilityIdentifier("cardDetailsMenu")
     }
 
-    /// Print: Details (switch the elevation strip or single stats off), or share what the preview shows.
+    private struct PrintPart: Identifiable {
+        let block: PrintBlock
+        let label: String
+        var id: PrintBlock { block }
+    }
+
+    /// The Print card's parts, top to bottom; the elevation graph only when the trip has one.
+    private var printParts: [PrintPart] {
+        var parts = [
+            PrintPart(block: .header, label: String(localized: "Title and date", comment: "Print card Details: show the top part (title, date and road sign; the wordmark stays).")),
+            PrintPart(block: .route, label: String(localized: "Route map")),
+        ]
+        if hasElevation {
+            parts.append(PrintPart(block: .elevation, label: String(localized: "Elevation graph", comment: "Share card Details: show the elevation graph.")))
+        }
+        parts.append(PrintPart(block: .stats, label: String(localized: "Distance and stats", comment: "Print card Details: show the big distance and the stats row.")))
+        return parts
+    }
+
+    /// Details for Print: switch the card's parts off whole (board, 2026-12-08). The last of the title, map and
+    /// stats stays on (`PrintCard.canHide`); the wordmark stays when the title goes.
+    private var printDetailsMenu: some View {
+        Menu {
+            ForEach(printParts) { part in
+                let shown = !printHidden.contains(part.block)
+                Toggle(isOn: Binding(get: { !printHidden.contains(part.block) },
+                                     set: { show in if show { printHidden.remove(part.block) } else { printHidden.insert(part.block) } })) {
+                    Text(verbatim: part.label)
+                }
+                .disabled(shown && !PrintCard.canHide(part.block, in: PrintArrangement(hidden: printHidden)))
+            }
+        } label: {
+            Text("Details", comment: "Share sheet: choose which stats the Print card shows.")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.rpSecondary)
+        .disabled(printCard == nil)
+        .accessibilityIdentifier("cardDetailsMenu")
+    }
+
+    /// Print: Details (switch the card's parts off), or share what the preview shows.
     /// The board dropped the block editor (2026-11-25): it was too slow on a phone.
     private var printButtons: some View {
         HStack(spacing: RPSpace.s) {
-            cardDetailsMenu
+            printDetailsMenu
             Group {
                 if let printFile {
                     ShareLink(item: printFile, preview: SharePreview(printFile.pathExtension == "mp4" ? "RoadPrint trip video" : "RoadPrint trip card")) {
@@ -527,23 +578,23 @@ struct ShareCardSheet: View {
     }
 
     private func relayoutPrint() async {
-        guard let printCard, printCard.hidden != mapHidden else { return }
+        guard let printCard, printCard.hidden != printHidden else { return }
         await layoutPrint()
     }
 
-    /// Lays the card out in both inks without the parts switched off in Details (the stats, the sign, the elevation).
+    /// Lays the card out in both inks without the parts switched off in Details.
     private func layoutPrint() async {
         guard let summary else { return }
-        let hidden = mapHidden
+        let hidden = printHidden
         let input = PrintCardContent.input(summary: summary, unit: environment.profile.distanceUnit,
-                                           startLabel: startLabel, endLabel: endLabel, careerMeters: careerMeters, hidden: hidden)
-        let road = hidden.contains(ShareCardDetail.road.rawValue) ? nil : summary.mainRoad
-        let arrangement = PrintArrangement(hidden: hidden.contains(ShareCardDetail.elevation.rawValue) ? [.elevation] : [])
+                                           startLabel: startLabel, endLabel: endLabel, careerMeters: careerMeters)
+        let road = summary.mainRoad
+        let arrangement = PrintArrangement(hidden: hidden)
         let (light, dark) = await Task.detached(priority: .userInitiated) {
             (PrintCard.layout(input, ink: .light, mode: .full, arrangement: arrangement, measurer: CoreTextMeasurer.shared),
              PrintCard.layout(input, ink: .dark, mode: .full, arrangement: arrangement, measurer: CoreTextMeasurer.shared))
         }.value
-        guard !Task.isCancelled, hidden == mapHidden else { return }
+        guard !Task.isCancelled, hidden == printHidden else { return }
         printCard = PrintPrepared(input: input, light: light, dark: dark, road: road, hidden: hidden)
     }
 
