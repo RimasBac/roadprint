@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,6 +59,18 @@ import com.rimasbac.roadprint.design.style
 import com.rimasbac.roadprint.ui.Format
 import com.rimasbac.roadprint.ui.HeatArt
 import com.rimasbac.roadprint.ui.compactDistance
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.rimasbac.roadprint.pro.Paywall
+import com.rimasbac.roadprint.pro.Pro
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -108,7 +118,7 @@ object YearCardArt {
     private const val MARGIN = 24f
     private const val ROW = 21.33f
 
-    fun draw(context: Context, c: Canvas, card: YearCardDisplay, t: YearCardTexts, showMap: Boolean) {
+    fun draw(context: Context, c: Canvas, card: YearCardDisplay, t: YearCardTexts) {
         val night = Tokens.Night
         c.save()
         c.clipRect(0f, 0f, ShareCardArt.WIDTH, ShareCardArt.HEIGHT)
@@ -120,7 +130,7 @@ object YearCardArt {
             c.clipRect(0f, 0f, ShareCardArt.WIDTH, mapHeight)
             val regions = map.outlines.count { it.kind == MapScene.Outline.Kind.REGION }
             ShareCardArt.base(c, map, dark = true, regionBorders = regions <= 300)
-            if (showMap) HeatArt.draw(c, heat, HeatArt.palette(Palette.night), glow = true, k = 1f, softHalo = 4f)
+            HeatArt.draw(c, heat, HeatArt.palette(Palette.night), glow = true, k = 1f, softHalo = 4f)
             for (l in card.labels) {
                 val b = l.bounds
                 val paint = ShareCardArt.textPaint(ShareCardArt.inter(context, 600), 12.67f, night.textSecondary, tracking = 3f,
@@ -203,26 +213,47 @@ fun YearCardBanner(year: Int, onOpen: () -> Unit, onClose: () -> Unit) {
     }
 }
 
-/** Make and share the Year Card (iOS YearCardSheet): the Show map switch, a preview and the system share sheet. */
+/** Make and share the Year Card (iOS YearCardSheet): Map or 3D, a preview and the system share sheet. The map always
+ *  shows the year's roads (board, 2026-12-08); 3D drapes them on the relief like the Terrain card, and is Pro like it. */
 @Composable
 fun YearCardSheet(year: Int, onDone: () -> Unit) {
     Dialog(onDismissRequest = onDone, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val context = LocalContext.current
         val p = LocalPalette.current
         val scope = rememberCoroutineScope()
+        val pro by Pro.isPro.collectAsState()
         var card by remember { mutableStateOf<Pair<YearCardDisplay, YearCardTexts>?>(null) }
-        var showMap by remember { mutableStateOf(true) }
+        var relief by remember { mutableStateOf(false) }
+        var phase by remember { mutableStateOf<TerrainPhase>(TerrainPhase.Idle) }
+        var retry by remember { mutableIntStateOf(0) }
+        var paywall by remember { mutableStateOf(false) }
         var sharing by remember { mutableStateOf(false) }
         DisposableEffect(Unit) {
             CardFiles.clean(context, keepShared = false)
             onDispose { CardFiles.clean(context, keepShared = true) }
         }
         LaunchedEffect(year) {
-            runCatching { CoreRepo.yearCard(year, scene = true) }.onSuccess {
-                card = it to YearCardTexts.make(context, it)
-                showMap = it.defaultShowMap
+            runCatching { CoreRepo.yearCard(year, scene = true) }.onSuccess { card = it to YearCardTexts.make(context, it) }
+        }
+        // 3D: made once, when first chosen (iOS prepareRelief).
+        LaunchedEffect(relief, card != null, retry) {
+            val ready = card ?: return@LaunchedEffect
+            if (!relief || phase is TerrainPhase.Ready) return@LaunchedEffect
+            phase = TerrainPhase.Loading(0f)
+            val main = Handler(Looper.getMainLooper())
+            phase = try {
+                TerrainPhase.Ready(TerrainCardPipeline.prepareYear(context, ready.first.year, ready.second, ready.first.topRoad?.road) { value ->
+                    main.post { if (phase is TerrainPhase.Loading) phase = TerrainPhase.Loading((value * 0.8).toFloat()) }
+                })
+            } catch (e: CancellationException) {
+                phase = TerrainPhase.Idle
+                throw e
+            } catch (e: Throwable) {
+                Log.w("RoadPrint", "Year Card 3D", e)
+                if (e is TerrainTiles.Offline) TerrainPhase.Offline else TerrainPhase.Failed
             }
         }
+        if (paywall) Paywall { paywall = false }
         Column(Modifier.fillMaxSize().background(p.background).padding(top = 8.dp, bottom = 12.dp)) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                 TextButton(onClick = onDone, modifier = Modifier.align(Alignment.CenterStart)) {
@@ -238,38 +269,53 @@ fun YearCardSheet(year: Int, onDone: () -> Unit) {
                 } else {
                 if (ready != null) {
                     Column(verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            TokenText(stringResource(R.string.year_card_show_map), Tokens.Type.body, modifier = Modifier.weight(1f))
-                            Switch(checked = showMap, onCheckedChange = { showMap = it },
-                                colors = SwitchDefaults.colors(checkedTrackColor = p.accentText))
-                        }
+                        // Map or 3D; 3D without Pro opens the paywall and stays on Map (the share sheet's Terrain rule).
+                        FormatPicker(listOf(stringResource(R.string.tab_map), stringResource(if (pro) R.string.year_card_3d else R.string.year_card_3d_pro)),
+                            if (relief) 1 else 0) { i -> if (i == 1 && !pro) paywall = true else relief = i == 1 }
                         TokenText(stringResource(R.string.year_card_map_note), Tokens.Type.statLabel, p.textSecondary)
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val shape = RoundedCornerShape(Tokens.Radius.card.dp)
                     val description = stringResource(R.string.year_card_title, year.toString())
+                    val frame = Modifier.aspectRatio(ShareCardArt.WIDTH / ShareCardArt.HEIGHT).clip(shape)
+                        .border(hairline(), p.border, shape).semantics { contentDescription = description }
                     ready?.let { (display, texts) ->
-                        val lines = showMap
-                        androidx.compose.foundation.Canvas(Modifier.aspectRatio(ShareCardArt.WIDTH / ShareCardArt.HEIGHT).clip(shape)
-                            .border(hairline(), p.border, shape).semantics { contentDescription = description }) {
+                        if (relief) Box(frame) {
+                            when (val now = phase) {
+                                is TerrainPhase.Ready -> Image(now.picture.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                is TerrainPhase.Loading -> TerrainPlaceholder(locked = false, offline = false, progress = now.progress)
+                                TerrainPhase.Offline, TerrainPhase.Failed -> TerrainPlaceholder(locked = false, offline = true, progress = null)
+                                TerrainPhase.Idle -> TerrainPlaceholder(locked = false, offline = false, progress = null)
+                            }
+                        } else androidx.compose.foundation.Canvas(frame) {
                             drawIntoCanvas { c ->
                                 c.nativeCanvas.save()
                                 c.nativeCanvas.scale(size.width / ShareCardArt.WIDTH, size.width / ShareCardArt.WIDTH)
-                                YearCardArt.draw(context, c.nativeCanvas, display, texts, lines)
+                                YearCardArt.draw(context, c.nativeCanvas, display, texts)
                                 c.nativeCanvas.restore()
                             }
                         }
                     }
                 }
-                if (ready == null) {
-                    Box(Modifier.fillMaxWidth().height(Tokens.Size.buttonHeight.dp), contentAlignment = Alignment.Center) { Spinner(p.textSecondary) }
-                } else PrimaryButton(stringResource(R.string.share), enabled = !sharing) {
-                    sharing = true
-                    val lines = showMap
-                    scope.launch {
-                        runCatching { shareYearCard(context, ready.first, ready.second, lines) }
-                        sharing = false
+                val picture = (phase as? TerrainPhase.Ready)?.picture
+                when {
+                    ready == null || (relief && phase is TerrainPhase.Loading) || (relief && phase == TerrainPhase.Idle) ->
+                        Box(Modifier.fillMaxWidth().height(Tokens.Size.buttonHeight.dp), contentAlignment = Alignment.Center) { Spinner(p.textSecondary) }
+                    relief && picture == null -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(Tokens.Space.xs.dp)) {
+                        TokenText(stringResource(if (phase == TerrainPhase.Offline) R.string.terrain_offline else R.string.terrain_failed),
+                            Tokens.Type.statLabel, p.textSecondary)
+                        TextButton(onClick = { phase = TerrainPhase.Idle; retry++ }) {
+                            Text(stringResource(R.string.try_again), color = p.accentText, style = Tokens.Type.button.style())
+                        }
+                    }
+                    else -> PrimaryButton(stringResource(R.string.share), enabled = !sharing) {
+                        sharing = true
+                        scope.launch {
+                            runCatching { shareYearCard(context, ready.first, ready.second, if (relief) picture else null) }
+                            sharing = false
+                        }
                     }
                 }
                 }
@@ -278,10 +324,11 @@ fun YearCardSheet(year: Int, onDone: () -> Unit) {
     }
 }
 
-private suspend fun shareYearCard(context: Context, card: YearCardDisplay, texts: YearCardTexts, showMap: Boolean) {
+/** Shares the map card, or `relief` (the 3D card's picture) when given. */
+private suspend fun shareYearCard(context: Context, card: YearCardDisplay, texts: YearCardTexts, relief: Bitmap?) {
     val file = withContext(Dispatchers.Default) {
-        val bitmap = ShareCardArt.render { YearCardArt.draw(context, it, card, texts, showMap) }
-        File(CardFiles.dir(context), "RoadPrint-${card.year}.png").also { f ->
+        val bitmap = relief ?: ShareCardArt.render { YearCardArt.draw(context, it, card, texts) }
+        File(CardFiles.dir(context), "RoadPrint-${card.year}${if (relief != null) "-3d" else ""}.png").also { f ->
             f.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         }
     }

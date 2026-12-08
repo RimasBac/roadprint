@@ -34,14 +34,8 @@ final class YearCardEvidenceTests: XCTestCase {
         XCTAssertTrue(app.buttons["shareYearCardButton"].waitForExistence(timeout: 30))
         shot(app, "year-card-sheet")
 
-        let toggle = app.switches["yearCardShowMap"]
-        XCTAssertTrue(toggle.exists)
-        let before = toggle.value as? String
-        // A SwiftUI Toggle fills the row: tap its switch at the right end, not the label in the middle.
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        XCTAssertNotEqual(toggle.value as? String, before)
-        XCTAssertTrue(app.buttons["shareYearCardButton"].waitForExistence(timeout: 30))
-        shot(app, "year-card-sheet-map-toggled")
+        // Map or 3D (the Show map switch is gone: the map always shows the roads).
+        XCTAssertTrue(app.segmentedControls["yearCardStyle"].exists)
 
         app.buttons["Done"].tap()
         let close = app.buttons["yearCardBannerClose"]

@@ -519,7 +519,7 @@ private fun BackdropRow(selected: PrintBackdrop, hasPhoto: Boolean, onSelect: (P
 
 /** The segmented Format picker (iOS Picker .segmented): each segment a tab that says whether it is selected. */
 @Composable
-private fun FormatPicker(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun FormatPicker(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(9.dp)
     Row(Modifier.fillMaxWidth().height(32.dp).background(p.land, shape).padding(2.dp).selectableGroup()) {

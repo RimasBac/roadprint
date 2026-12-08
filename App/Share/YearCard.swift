@@ -81,8 +81,6 @@ struct YearCardTexts: Equatable, Sendable {
 struct YearCard: View {
     let card: YearCardDisplay
     let texts: YearCardTexts
-    /// Off: the land and the labels stay, the route lines go.
-    let showMap: Bool
 
     private typealias M = ShareCardMetrics
     private typealias Night = Color.RP.Night
@@ -101,12 +99,9 @@ struct YearCard: View {
             if let scene = card.heat {
                 let base = HeatMapArt.base(scene, scheme: .dark, displayScale: M.exportScale, labels: false)
                 let labels = card.labels
-                let lines = showMap
                 Canvas { context, _ in
                     base.draw(&context)
-                    if lines {
-                        HeatMapArt.draw(scene.lines, palette: HeatMapArt.nightPalette, glow: true, softHalo: 4, in: &context)
-                    }
+                    HeatMapArt.draw(scene.lines, palette: HeatMapArt.nightPalette, glow: true, softHalo: 4, in: &context)
                     for label in labels {
                         let text = Text(label.text.uppercased()).font(.rpText(size: 12.67, weight: .semibold)).tracking(3)
                             .foregroundColor(Night.textSecondary.opacity(label.opacity))
@@ -194,16 +189,38 @@ struct YearCard: View {
     }
 }
 
-/// Make and share the Year Card: the "Show map" switch, a preview and the system share sheet.
+/// Make and share the Year Card: Map or 3D, a preview and the system share sheet. The map always shows the year's roads
+/// (board, 2026-12-08); 3D drapes them on the relief like the Terrain card, and is Pro like it.
 struct YearCardSheet: View {
     let year: Int
+
+    enum Style: Hashable { case map, relief }
+
+    private enum ReliefState {
+        case idle
+        case loading(Double)
+        case ready(TerrainPrepared)
+        case offline
+        case failed
+    }
 
     @Environment(\.appEnvironment) private var environment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     @State private var card: YearCardDisplay?
-    @State private var showMap = true
+    @State private var trips: [HeatTripInfo] = []
+    @State private var style: Style = .map
+    @State private var relief: ReliefState = .idle
+    @State private var reliefRetry = 0
     @State private var exported: Image?
+    @State private var paywall: PaywallTrigger?
+
+    private var reliefLocked: Bool { !ProPolicy.isAllowed(.terrainCard, entitlement: environment.pro.entitlement) }
+
+    private var reliefReady: Bool {
+        if case .ready = relief { return true }
+        return false
+    }
 
     var body: some View {
         NavigationStack {
@@ -217,11 +234,7 @@ struct YearCardSheet: View {
                     Spacer()
                 } else if let card {
                     VStack(alignment: .leading, spacing: RPSpace.xs) {
-                        Toggle(isOn: $showMap) {
-                            Text("Show map", comment: "Year card sheet: switch that draws the year's roads on the card.")
-                        }
-                        .tint(Color.RP.accentText)
-                        .accessibilityIdentifier("yearCardShowMap")
+                        stylePicker
                         Text("Your map shows the roads you drive. Check your company's social media rules.",
                              comment: "Year card sheet, under the Show map switch.")
                             .font(RPType.statLabel)
@@ -230,7 +243,7 @@ struct YearCardSheet: View {
                     GeometryReader { proxy in
                         let size = ShareCardMetrics.size
                         let scale = min(proxy.size.width / size.width, proxy.size.height / size.height)
-                        YearCard(card: card, texts: YearCardTexts.make(card), showMap: showMap)
+                        preview(card)
                             .scaleEffect(scale)
                             .frame(width: size.width * scale, height: size.height * scale)
                             .clipShape(RoundedRectangle(cornerRadius: RPRadius.card))
@@ -241,16 +254,7 @@ struct YearCardSheet: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .accessibilityIdentifier("yearCardPreview")
                     }
-                    if let exported {
-                        ShareLink(item: exported, message: Text(verbatim: YearCardLinks.shareText),
-                                  preview: SharePreview(Text(verbatim: "RoadPrint \(year)"), image: exported)) {
-                            Text("Share")
-                        }
-                        .buttonStyle(.rpPrimary)
-                        .accessibilityIdentifier("shareYearCardButton")
-                    } else {
-                        ProgressView().frame(maxWidth: .infinity).frame(height: RPSize.buttonHeight)
-                    }
+                    shareButton
                 } else {
                     ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -266,30 +270,153 @@ struct YearCardSheet: View {
             }
         }
         .task { await load() }
-        .task(id: RenderKey(ready: card != nil, showMap: showMap)) { render() }
+        .task(id: ReliefKey(style: style, ready: card != nil, retry: reliefRetry)) {
+            if style == .relief, card != nil { await prepareRelief() }
+        }
+        .task(id: RenderKey(ready: card != nil, style: style, relief: reliefReady)) { render() }
+        .sheet(item: $paywall) { PaywallSheet(trigger: $0) }
     }
 
-    private struct RenderKey: Equatable { let ready: Bool; let showMap: Bool }
+    private struct ReliefKey: Equatable { let style: Style; let ready: Bool; let retry: Int }
+    private struct RenderKey: Equatable { let ready: Bool; let style: Style; let relief: Bool }
+
+    /// Map or 3D; 3D without Pro opens the paywall and stays on Map (the share sheet's Terrain rule).
+    private var stylePicker: some View {
+        let threeD = String(localized: "3D", comment: "Year card sheet: the style that drapes the year's roads on the land in 3D.")
+        return Picker(selection: Binding(get: { style }, set: { picked in
+            if picked == .relief, reliefLocked { paywall = .tappedTerrain } else { style = picked }
+        })) {
+            Text(verbatim: String(localized: "Map", comment: "Tab bar: the heat map of every trip.")).tag(Style.map)
+            Text(verbatim: reliefLocked
+                 ? String(localized: "\(threeD) · Pro", comment: "Share sheet: a card style that needs RoadPrint Pro.")
+                 : threeD).tag(Style.relief)
+        } label: {
+            Text(verbatim: threeD)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityIdentifier("yearCardStyle")
+    }
+
+    @ViewBuilder
+    private func preview(_ card: YearCardDisplay) -> some View {
+        switch style {
+        case .map:
+            YearCard(card: card, texts: YearCardTexts.make(card))
+        case .relief:
+            switch relief {
+            case .ready(let prepared): TerrainCardView(card: prepared)
+            case .idle: TerrainPlaceholder(kind: .loading(nil))
+            case .loading(let progress): TerrainPlaceholder(kind: .loading(progress))
+            case .offline, .failed: TerrainPlaceholder(kind: .offline)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var shareButton: some View {
+        if let exported {
+            ShareLink(item: exported, message: Text(verbatim: YearCardLinks.shareText),
+                      preview: SharePreview(Text(verbatim: "RoadPrint \(year)"), image: exported)) {
+                Text("Share")
+            }
+            .buttonStyle(.rpPrimary)
+            .accessibilityIdentifier("shareYearCardButton")
+        } else if style == .relief, case .offline = relief {
+            reliefFailure(String(localized: "Terrain will be ready when you're back online. The other cards work offline.",
+                                 comment: "Share sheet: the Terrain card needs a connection to download elevation for the trip's area."))
+        } else if style == .relief, case .failed = relief {
+            reliefFailure(String(localized: "The Terrain card couldn't be drawn for this trip. Share another card instead.",
+                                 comment: "Share sheet: the Terrain card failed for another reason."))
+        } else {
+            ProgressView().frame(maxWidth: .infinity).frame(height: RPSize.buttonHeight)
+        }
+    }
+
+    private func reliefFailure(_ message: String) -> some View {
+        VStack(spacing: RPSpace.xs) {
+            Text(message)
+                .font(RPType.statLabel)
+                .foregroundStyle(Color.RP.textSecondary)
+                .multilineTextAlignment(.center)
+            Button {
+                relief = .idle
+                reliefRetry += 1
+            } label: {
+                Text("Try again", comment: "Share sheet: retry the Terrain card.")
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: RPSize.buttonHeight)
+    }
 
     private func load() async {
         let stored = (try? await environment.tripStore.allTrips()) ?? []
         let unit = environment.profile.distanceUnit
         let year = year
-        let made = await Task.detached(priority: .userInitiated) { () -> YearCardDisplay in
-            YearCardDisplay.make(trips: stored.compactMap(HeatTripInfo.init), year: year, now: YearCardClock.now(),
-                                 calendar: .current, unit: unit, places: try? PlaceIndex.bundled())
+        let (made, infos) = await Task.detached(priority: .userInitiated) { () -> (YearCardDisplay, [HeatTripInfo]) in
+            let infos = stored.compactMap(HeatTripInfo.init)
+            return (YearCardDisplay.make(trips: infos, year: year, now: YearCardClock.now(), calendar: .current, unit: unit,
+                                         places: try? PlaceIndex.bundled()), infos)
         }.value
         guard !Task.isCancelled else { return }
+        trips = infos
         card = made
-        showMap = made.defaultShowMap
+    }
+
+    /// The 3D card: the year's roads on the relief (`YearCardDisplay.terrainRequest`), with the year's words in the
+    /// Terrain card's places: the "since" line as the kicker, MY ROAD · 2026 as the title, the distance, the most
+    /// driven road's sign and the trips and places as a chip.
+    private func prepareRelief() async {
+        if reliefReady { return }
+        guard let card, let request = YearCardDisplay.terrainRequest(trips: trips, year: card.year, calendar: .current),
+              let plan = TerrainCard.plan(request) else {
+            relief = .failed
+            return
+        }
+        relief = .loading(0)
+        let tiles: [TerrainTileID: TerrainTile]
+        do {
+            tiles = try await TerrainTileStore.shared.tiles(plan.tiles, progress: { value in
+                Task { @MainActor in if case .loading = relief { relief = .loading(value * 0.8) } }
+            })
+        } catch {
+            relief = Task.isCancelled ? .idle : .offline
+            return
+        }
+        let render = await Task.detached(priority: .userInitiated) { () -> TerrainRender? in
+            guard let land = TerrainPNG.landCover() else { return nil }
+            return TerrainCard.render(request, plan: plan, tiles: tiles, landCover: land)
+        }.value
+        guard !Task.isCancelled else { relief = .idle; return }
+        guard let render, let image = TerrainPNG.image(render) else {
+            relief = .failed
+            return
+        }
+        let texts = YearCardTexts.make(card)
+        let content = TerrainCardContent(
+            date: texts.heroLabel, titleLines: ["\(texts.title) · \(texts.year)"], number: texts.distanceValue,
+            unit: texts.distanceUnit, chips: [texts.tripsLine], road: card.topRoad?.road,
+            summitKicker: "", summitValue: nil, summitName: nil)
+        relief = .ready(TerrainPrepared(relief: image, ribbon: render.ribbon, places: [], placeNames: [], summit: nil,
+                                        content: content, zoom: render.zoom, network: true))
     }
 
     @MainActor private func render() {
         guard let card else { return }
         exported = nil
-        let renderer = ImageRenderer(content: YearCard(card: card, texts: YearCardTexts.make(card), showMap: showMap))
-        renderer.scale = ShareCardMetrics.exportScale
-        if let image = renderer.uiImage { exported = Image(uiImage: image) }
+        let image: UIImage?
+        switch style {
+        case .map:
+            let renderer = ImageRenderer(content: YearCard(card: card, texts: YearCardTexts.make(card)))
+            renderer.scale = ShareCardMetrics.exportScale
+            image = renderer.uiImage
+        case .relief:
+            guard case .ready(let prepared) = relief else { return }
+            let renderer = ImageRenderer(content: TerrainCardView(card: prepared))
+            renderer.scale = ShareCardMetrics.exportScale
+            image = renderer.uiImage
+        }
+        if let image { exported = Image(uiImage: image) }
     }
 }
 

@@ -187,7 +187,8 @@
     <string name="year_card_highest">Highest point · %1$s</string>
     <string name="year_card_highest_named">Highest point · %1$s · %2$s</string>
     <string name="year_card_too_few">Your %1$s year card needs at least 3 trips from %2$s.</string>
-    <string name="year_card_show_map">Show map</string>
+    <string name="year_card_3d">3D</string>
+    <string name="year_card_3d_pro">3D · Pro</string>
     <string name="year_card_map_note">Your map shows the roads you drive. Check your company\'s social media rules.</string>
     <string name="year_card_made_with">Made with RoadPrint</string>
     <string name="year_card_banner_title">Your %1$s on the road</string>

@@ -371,6 +371,12 @@ public final class AndroidCore: @unchecked Sendable {
     /// The stored trip with this ID (for the facade's other files).
     func trip(_ id: String) throws -> Trip { try find(id, in: current()) }
 
+    /// Every stored trip as the heat map reads it (the 3D Year Card, TerrainCardFacade).
+    func heatTrips() throws -> [HeatTripInfo] {
+        let s = try current()
+        return try blocking { try await s.store.allTrips() }.compactMap(HeatTripInfo.init)
+    }
+
     private func current() throws -> State {
         guard let s = lock.withLock({ state }) else { throw AndroidCoreError.notOpen }
         return s
