@@ -87,7 +87,7 @@ Once the board accepts [ADR 0007](docs/adr/0007-android-port.md), these also app
 
 - **iOS leads, Android follows within one milestone.** A feature is done when iOS ships it and its Android follow-up issue is in the next milestone. iOS-only features are marked in `SCREENS.md`.
 - **One issue, three parts.** The CTO splits a feature into core, iOS and Android sub-issues. The core part merges first.
-- **The core is a contract for two apps.** A core PR passes iOS and Android CI, and a change to the Android bridge façade updates both apps in the same PR.
+- **The core is a contract for two apps.** A core PR passes iOS CI, `android-core-facade` and the board's local Android build (`android/scripts/build-local.sh --test`; Android isn't built in GitHub Actions, board 2026-12-07), and a change to the Android bridge façade updates both apps in the same PR.
 
 ## 7b. Keep social possible
 

@@ -32,17 +32,17 @@
 
 ## 3. Build, test and release
 
-There's no Android SDK or Xcode on the agents' server. Everything is verified in GitHub Actions. On PRs the workflows run by path; on other branches, dispatch them.
+**Android is built and tested on the board's PC** (board, 2026-12-07): GitHub Actions builds iOS only, because iOS needs macOS runners and the board has no Apple silicon. Set up WSL2 Ubuntu 24.04 once with `bash android/scripts/setup-local.sh`, then `bash android/scripts/build-local.sh` (unit tests and the debug APK), `--test` (unit tests only) or `--release [--tester-pro] [--upload alpha]` (the signed Play bundle, optionally uploaded). Outputs go to `android/build/local/`. The agents' server has no Android SDK. In GitHub, `android-core-facade` still checks the core contract on PRs (a Linux `swift test`, no app build); `android-app.yml` is manual only, a fallback.
 
 | Workflow | Runs | Notes |
 |---|---|---|
-| `android-app.yml` | `unit` (JVM tests, the contract first) → `native` (Swift for Android, arm64-v8a + x86_64) → `apk` (debug APK + emulator smoke test, screenshots artifact) | The emulator uses `-gpu guest`: the host SwiftShader path crashed the emulator on the full My map screen. `unit` retries Gradle once, because cold caches sometimes fail to resolve the Kotlin plugin |
+| `android-app.yml` (manual only, fallback) | `unit` (JVM tests, the contract first) → `native` (Swift for Android, arm64-v8a + x86_64) → `apk` (debug APK + emulator smoke test, screenshots artifact) | The emulator uses `-gpu guest`: the host SwiftShader path crashed the emulator on the full My map screen. `unit` retries Gradle once, because cold caches sometimes fail to resolve the Kotlin plugin |
 | `android-app.yml` with input `release=true` | Also `release` (signed AAB, artifact `roadprint-release-aab`) and `store-screenshots` (1080 × 1920 on a Nexus 5X emulator, artifact `play-store-screenshots`) | Manual only, like TestFlight: board or CTO, once per finished milestone |
 | `android-core-facade.yml` | Linux `swift test` of the facade, the contract fixture test included. Uploads `contract-fixtures` | Cheap; also runs when `RoadPrintCore/**` changes |
 | `core-tests.yml` | `Tools/ci/check.sh --static` (generators, twin guard) and core tests | The twin guard reads `twin-ok:` from the PR body |
 | `ios-build.yml` | macOS build, unit and UI tests; `evidence=targeted` with a `test_filter` for screenshots | macOS minutes are rationed; the full `routine` run exceeds the 45-minute job limit, so use targeted evidence |
 
-Dispatch from the server: `~/.local/bin/gh workflow run android-app.yml -R RimasBac/roadprint --ref <branch> [-f release=true]`. Read results with `gh run list` and `gh run view <id> --log-failed`. Stream artifacts with `gh api .../artifacts/<id>/zip` and don't save them on the server, whose disk is small.
+The fallback, from the server: `~/.local/bin/gh workflow run android-app.yml -R RimasBac/roadprint --ref <branch> [-f release=true]`. Read results with `gh run list` and `gh run view <id> --log-failed`. Stream artifacts with `gh api .../artifacts/<id>/zip` and don't save them on the server, whose disk is small.
 
 Signing for Play: the upload key belongs to the board and is kept offline. It's never in the repo or on the server. CI signs only when the four `ANDROID_UPLOAD_*` secrets exist (PLAY_RELEASE.md §2). Until then, CI bundles are unsigned and the board signs them with `jarsigner`. The version code comes from the CI run number (`ROADPRINT_VERSION_CODE`), and each upload needs a higher one.
 

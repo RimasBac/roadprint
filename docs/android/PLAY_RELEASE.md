@@ -37,7 +37,7 @@ Then delete `roadprint-upload.b64`.
 
 ## 3. Build the bundle and the screenshots
 
-GitHub → Actions → **android-app** → Run workflow → branch `rp/android-parity` → tick **release** → Run. About 45 minutes. When it is green, download two artifacts:
+**Now on the board's PC** (board, 2026-12-07): `bash android/scripts/build-local.sh --release` with the upload key in `ANDROID_UPLOAD_KEYSTORE` and its passwords (see the script's header) writes `android/build/local/roadprint-<version>-<code>.aab`; add `--upload internal|alpha` to send it to Play. The GitHub workflow below stays as a manual fallback. GitHub → Actions → **android-app** → Run workflow → branch `main` → tick **release** → Run. About 45 minutes. When it is green, download two artifacts:
 
 - **`roadprint-release-aab`**: `roadprint-1.0.0-<run>.aab`, signed with the upload key. Without the secrets, the job warns and builds an unsigned bundle, which Play rejects.
 - **`play-store-screenshots`**: seven 1080 × 1920 phone screenshots (trip, three share cards, My map, Drive, You), status bar in demo mode.
@@ -153,7 +153,7 @@ Internal testing works without a finished listing. Closed testing and production
 
 Closed testers get Pro free, like TestFlight testers on iOS (ROA-124). Board decision, 2026-12-04.
 
-- **Build:** `gh workflow run android-app --ref main -f release=true -f tester_pro=true`. The AAB is named `roadprint-1.0.0-<run>-testerpro.aab`. Every install of it has Pro without the paywall, for 90 days from the build, and nothing is bought through Google Play. Testers who aren't license testers would otherwise be charged real money.
+- **Build:** `bash android/scripts/build-local.sh --release --tester-pro --upload alpha` on the board's PC (or the fallback `gh workflow run android-app --ref main -f release=true -f tester_pro=true`). The AAB is named `roadprint-<version>-<code>-testerpro.aab`. Every install of it has Pro without the paywall, for 90 days from the build, and nothing is bought through Google Play. Testers who aren't license testers would otherwise be charged real money.
 - **Upload:** `python3 Tools/stores/play_upload.py roadprint-1.0.0-<run>-testerpro.aab --track alpha`. The release name then says *TESTER PRO, never promote to production*.
 - **Never promote a tester Pro release to production.** Unlike iOS, Android can't tell a closed-test install from a store install, so the build flag alone decides. For production, build a fresh AAB without `tester_pro` (it is off by default) and upload that. The 90-day end date only limits the damage if one slips through.
 - **Purchase tests** (license testers) need a build without `tester_pro`, such as version code 71 on the internal track. A tester who is on both tracks gets the higher version code.

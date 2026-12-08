@@ -2,10 +2,9 @@ name: android-spike
 # Android Phase 0: does the shared Swift core run on Android within ADR 0007's limits?
 # docs/designs/android-phase0-spike.md, item 29. Deleted with android/spike after the board decides.
 # Core changes deliberately don't trigger this (AGENTS.md §4, no duplicate checks): re-run by hand.
+# Manual only (board, 2026-12-07): Android builds run locally (android/scripts/build-local.sh).
 on:
   workflow_dispatch:
-  pull_request:
-    paths: ['android/spike/**', 'android/core-bridge/**', 'android/scripts/**', '.github/workflows/android-spike.yml']
 permissions:
   contents: read
 concurrency:

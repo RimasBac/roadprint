@@ -1,6 +1,8 @@
 name: android-app
 # Builds the Android app's debug APK (docs/designs/android-app-0.1.md) and smoke-tests it on an emulator.
 # Toolchain steps as proven in android-spike.yml.
+# Manual only (board, 2026-12-07): Android is built and tested on the board's PC with android/scripts/build-local.sh;
+# GitHub Actions builds iOS. This workflow stays as a fallback, started by hand.
 on:
   workflow_dispatch:
     inputs:
@@ -12,22 +14,6 @@ on:
         description: "Closed testing only: every install of the release AAB gets Pro free for 90 days. Never promote it to production (docs/android/PLAY_RELEASE.md, Tester Pro)"
         type: boolean
         default: false
-  pull_request:
-    paths:
-      - 'android/app/**'
-      - 'android/core-android/**'
-      - 'android/contract/**'
-      - 'android/scripts/**'
-      - 'android/*.gradle.kts'
-      - 'android/gradle.properties'
-      - 'Tools/design/**'
-      - '.github/workflows/android-app.yml'
-      # The Gradle build also reads these (core resources, tokens, road signs, fonts, card art, icon, strings).
-      - 'RoadPrintCore/**'
-      - 'Design/**'
-      - 'App/Resources/**'
-      - 'App/Assets.xcassets/**'
-      - 'App/Localizable.xcstrings'
 permissions:
   contents: read
 concurrency:
