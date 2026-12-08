@@ -148,47 +148,48 @@ object ShareCardArt {
             c.restore()
         }
 
-        // The number at 1150 px, the places at 1222 px, the chips from 1262 px. The number and its unit shrink
-        // together to fit between x 21 and the right margin, never below half (iOS minimumScaleFactor 0.5).
-        val number = textPaint(barlow(context), 100f, Tokens.Night.text, tracking = -0.67f)
-        val unit = textPaint(barlow(context), 26f, Tokens.Night.accentText, tracking = 1f)
-        val numberX = MARGIN - 3f
-        val unitText = t.distanceUnit.uppercase()
-        val maxWidth = WIDTH - numberX - MARGIN
-        val words = number.measureText(t.distanceValue) + unit.measureText(unitText)
-        if (words + 6f > maxWidth && words > 0f) {
-            val s = max(0.5f, (maxWidth - 6f) / words)
-            number.textSize *= s; unit.textSize *= s
-        }
-        val finalWidth = number.measureText(t.distanceValue)
-        c.drawText(t.distanceText(progress), numberX, 383.33f + shift, number)
-        c.drawText(unitText, numberX + finalWidth + 6f, 383.33f + shift, unit)
+        if (t.showsStats) {
+            // The number at 1150 px, the places at 1222 px, the chips from 1262 px. The number and its unit shrink
+            // together to fit between x 21 and the right margin, never below half (iOS minimumScaleFactor 0.5).
+            val number = textPaint(barlow(context), 100f, Tokens.Night.text, tracking = -0.67f)
+            val unit = textPaint(barlow(context), 26f, Tokens.Night.accentText, tracking = 1f)
+            val numberX = MARGIN - 3f
+            val unitText = t.distanceUnit.uppercase()
+            val maxWidth = WIDTH - numberX - MARGIN
+            val words = number.measureText(t.distanceValue) + unit.measureText(unitText)
+            if (words + 6f > maxWidth && words > 0f) {
+                val s = max(0.5f, (maxWidth - 6f) / words)
+                number.textSize *= s; unit.textSize *= s
+            }
+            val finalWidth = number.measureText(t.distanceValue)
+            c.drawText(t.distanceText(progress), numberX, 383.33f + shift, number)
+            c.drawText(unitText, numberX + finalWidth + 6f, 383.33f + shift, unit)
 
-        val subtitle = textPaint(inter(context, 600), 14f, Tokens.Night.text)
-        fit(subtitle, t.subtitle, WIDTH - 2 * MARGIN, 0.6f)
-        c.drawText(t.subtitle, MARGIN, 407.33f + shift, subtitle)
+            val subtitle = textPaint(inter(context, 600), 14f, Tokens.Night.text)
+            fit(subtitle, t.subtitle, WIDTH - 2 * MARGIN, 0.6f)
+            c.drawText(t.subtitle, MARGIN, 407.33f + shift, subtitle)
 
-        // The sign 88 px tall, the first chip 22 px to its right.
-        val rowTop = 418f + shift
-        var x = MARGIN
-        t.road?.let { road ->
-            RoadSignSpec.layout(context, road.network, road.ref, 88f)?.let { layout ->
-                RoadSignSpec.draw(context, c, layout, x, rowTop, 29.33f)
-                x += RoadSignSpec.width(context, road.network, road.ref, 29.33f, 88f) + 2f + 5.3f
+            // The sign 88 px tall, the first chip 22 px to its right.
+            val rowTop = 418f + shift
+            var x = MARGIN
+            t.road?.let { road ->
+                RoadSignSpec.layout(context, road.network, road.ref, 88f)?.let { layout ->
+                    RoadSignSpec.draw(context, c, layout, x, rowTop, 29.33f)
+                    x += RoadSignSpec.width(context, road.network, road.ref, 29.33f, 88f) + 2f + 5.3f
+                }
+            }
+            val chipText = textPaint(inter(context, 500), 11.5f, Tokens.Night.text)
+            val chipTop = rowTop + (29.33f - CHIP_HEIGHT) / 2
+            for (chip in t.chips) {
+                val w = chipText.measureText(chip) + 2 * 11.3f
+                val rect = RectF(x, chipTop, x + w, chipTop + CHIP_HEIGHT)
+                c.drawRoundRect(rect, CHIP_HEIGHT / 2, CHIP_HEIGHT / 2, fill(Tokens.Night.land.argb()))
+                val inset = RectF(rect).apply { inset(0.335f, 0.335f) }
+                c.drawRoundRect(inset, CHIP_HEIGHT / 2, CHIP_HEIGHT / 2, stroke(0.67f, Tokens.Night.border.argb(), round = false))
+                c.drawText(chip, x + 11.3f, centredBaseline(chipText, chipTop + CHIP_HEIGHT / 2), chipText)
+                x += w + 5.3f
             }
         }
-        val chipText = textPaint(inter(context, 500), 11.5f, Tokens.Night.text)
-        val chipTop = rowTop + (29.33f - CHIP_HEIGHT) / 2
-        for (chip in t.chips) {
-            val w = chipText.measureText(chip) + 2 * 11.3f
-            val rect = RectF(x, chipTop, x + w, chipTop + CHIP_HEIGHT)
-            c.drawRoundRect(rect, CHIP_HEIGHT / 2, CHIP_HEIGHT / 2, fill(Tokens.Night.land.argb()))
-            val inset = RectF(rect).apply { inset(0.335f, 0.335f) }
-            c.drawRoundRect(inset, CHIP_HEIGHT / 2, CHIP_HEIGHT / 2, stroke(0.67f, Tokens.Night.border.argb(), round = false))
-            c.drawText(chip, x + 11.3f, centredBaseline(chipText, chipTop + CHIP_HEIGHT / 2), chipText)
-            x += w + 5.3f
-        }
-
         card.elevation?.let { elevation ->
             // The strip from 1370 px, edge to edge, its amber running on to the bottom edge (iOS ShareCard, board
             // 2026-12-07): art fills the band Stories and TikTok cover, the type stays above it.
@@ -209,16 +210,18 @@ object ShareCardArt {
         val mapTop = card.mapTop.toFloat()
         val mapHeight = card.mapHeight.toFloat()
         c.drawColor(Tokens.Day.background.toArgb())
-        // The header below the top 220 px: title at 300 px, date at 356 px, sign from 226 px.
-        val title = textPaint(barlow(context), 30f, Tokens.Day.text)
-        val titleText = t.title.uppercase()
-        fit(title, titleText, WIDTH - 2 * MARGIN - (if (t.road == null) 0f else 60f), 0.5f)
-        c.drawText(titleText, MARGIN, 100f, title)
-        c.drawText(t.longDate, MARGIN, 118.67f, textPaint(inter(context, 400), 11.5f, Tokens.Day.textSecondary))
-        t.road?.let { road ->
-            RoadSignSpec.layout(context, road.network, road.ref, 120f)?.let { layout ->
-                val w = RoadSignSpec.width(context, road.network, road.ref, 40f, 120f)
-                RoadSignSpec.draw(context, c, layout, WIDTH - MARGIN - w, 75.33f, 40f)
+        if (t.showsHeader) {
+            // The header below the top 220 px: title at 300 px, date at 356 px, sign from 226 px.
+            val title = textPaint(barlow(context), 30f, Tokens.Day.text)
+            val titleText = t.title.uppercase()
+            fit(title, titleText, WIDTH - 2 * MARGIN - (if (t.road == null) 0f else 60f), 0.5f)
+            c.drawText(titleText, MARGIN, 100f, title)
+            c.drawText(t.longDate, MARGIN, 118.67f, textPaint(inter(context, 400), 11.5f, Tokens.Day.textSecondary))
+            t.road?.let { road ->
+                RoadSignSpec.layout(context, road.network, road.ref, 120f)?.let { layout ->
+                    val w = RoadSignSpec.width(context, road.network, road.ref, 40f, 120f)
+                    RoadSignSpec.draw(context, c, layout, WIDTH - MARGIN - w, 75.33f, 40f)
+                }
             }
         }
         card.scene?.let { scene ->
@@ -244,17 +247,19 @@ object ShareCardArt {
             c.drawRect(0f, mapHeight - 0.67f, WIDTH, mapHeight, rule)
             c.restore()
         }
-        // The rule at 1212 px, the numbers at 1312 px, their labels at 1352 px.
-        c.drawRect(MARGIN, 404f + shift, WIDTH - MARGIN, 405f + shift, fill(Tokens.Day.text.argb()))
-        val column = (WIDTH - 2 * MARGIN) / max(t.stats.size, 1)
-        t.stats.forEachIndexed { i, stat ->
-            val value = textPaint(barlow(context), 26f, Tokens.Day.text)
-            fit(value, stat.first, column, 0.6f)
-            c.drawText(stat.first, MARGIN + i * column, 437.33f + shift, value)
-            val label = textPaint(inter(context, 600), 7.5f, Tokens.Day.textSecondary, tracking = 1.5f)
-            val labelText = stat.second.uppercase()
-            fit(label, labelText, column, 0.6f)
-            c.drawText(labelText, MARGIN + i * column, 450.67f + shift, label)
+        if (t.showsStats) {
+            // The rule at 1212 px, the numbers at 1312 px, their labels at 1352 px.
+            c.drawRect(MARGIN, 404f + shift, WIDTH - MARGIN, 405f + shift, fill(Tokens.Day.text.argb()))
+            val column = (WIDTH - 2 * MARGIN) / max(t.stats.size, 1)
+            t.stats.forEachIndexed { i, stat ->
+                val value = textPaint(barlow(context), 26f, Tokens.Day.text)
+                fit(value, stat.first, column, 0.6f)
+                c.drawText(stat.first, MARGIN + i * column, 437.33f + shift, value)
+                val label = textPaint(inter(context, 600), 7.5f, Tokens.Day.textSecondary, tracking = 1.5f)
+                val labelText = stat.second.uppercase()
+                fit(label, labelText, column, 0.6f)
+                c.drawText(labelText, MARGIN + i * column, 450.67f + shift, label)
+            }
         }
         card.elevation?.let { elevation ->
             // Edge to edge and on to the bottom edge, like Night Highway.

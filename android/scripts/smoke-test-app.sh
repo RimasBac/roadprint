@@ -77,6 +77,15 @@ tap_text "Terrain"
 shot 2c4-share-terrain-locked 4
 tap_text "Road Atlas"
 sleep 2
+# Road Atlas Details: the same parts as Print; the title and the stats off, then back.
+if tap_text "Details" && tap_text "Title and date" && tap_text "Distance and stats"; then
+  adb shell input keyevent 4
+  shot 2c5-share-atlas-map-only 4
+  tap_text "Details" && tap_text "Title and date" && tap_text "Distance and stats" && adb shell input keyevent 4
+  sleep 3
+else
+  echo "::warning::no Details items for the Road Atlas parts"
+fi
 tap_text "Share"
 shot 2d-share-picture 4
 adb shell input keyevent KEYCODE_BACK

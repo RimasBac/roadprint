@@ -452,3 +452,21 @@ func printCardStickerWithHiddenRouteKeepsTheWordmark(ink: PrintInk) throws {
     let s = PrintGeometry.smooth(p)
     #expect(s.first == p[0] && s.last == p[3] && s.count == 1 + 3 * PrintGeometry.samplesPerSegment)
 }
+
+@Test func shareCardPartsPerStyle() {
+    #expect(ShareCardParts.parts(.nightHighway) == [.route, .elevation, .stats])
+    #expect(ShareCardParts.parts(.roadAtlas) == [.header, .route, .elevation, .stats])
+    #expect(ShareCardParts.parts(.print) == ShareCardParts.parts(.roadAtlas))
+    #expect(ShareCardParts.parts(.terrain).isEmpty)
+    // Night Highway has no title: with the map off, the stats are the last part
+    #expect(!ShareCardParts.canHide(.stats, style: .nightHighway, hidden: [.route]))
+    #expect(ShareCardParts.canHide(.stats, style: .roadAtlas, hidden: [.route]))
+    #expect(!ShareCardParts.canHide(.stats, style: .roadAtlas, hidden: [.route, .header]))
+    #expect(ShareCardParts.canHide(.elevation, style: .nightHighway, hidden: [.route, .stats]))
+    // Print agrees with its own rule
+    for part in PrintBlock.allCases {
+        for hidden in [Set<PrintBlock>(), [.route], [.header, .stats], [.route, .stats], [.elevation]] {
+            #expect(ShareCardParts.canHide(part, style: .print, hidden: hidden) == PrintCard.canHide(part, in: PrintArrangement(hidden: hidden)))
+        }
+    }
+}

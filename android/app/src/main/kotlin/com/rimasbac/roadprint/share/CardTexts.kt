@@ -35,6 +35,10 @@ class CardTexts(
     val summitAltitude: String?,
     val road: Road?,
     val madeWith: String,
+    /** Details (board, 2026-12-08, iOS ShareCardContent): Road Atlas's title, date and sign; the distance with its stats
+     *  (Night Highway: the number, places line, sign and chips; Road Atlas: the rule and the stats row). */
+    val showsHeader: Boolean = true,
+    val showsStats: Boolean = true,
 ) {
     /** The big number while the card animates: counting up in whole units to the final value. */
     fun distanceText(progress: Float): String =
@@ -52,7 +56,8 @@ class CardTexts(
             else -> R.string.regions
         })
 
-        fun make(context: Context, card: ShareCardDisplay): CardTexts {
+        /** `hidden`: the parts switched off in Details (ShareCardParts keys: header, route, elevation, stats). */
+        fun make(context: Context, card: ShareCardDisplay, hidden: Collection<String> = emptyList()): CardTexts {
             val miles = card.unit == DistanceUnit.MILES
             val distance = card.distance
             val value = NumberFormat.getNumberInstance().apply { minimumFractionDigits = 0; maximumFractionDigits = 1 }.format(distance)
@@ -98,6 +103,7 @@ class CardTexts(
                 startLabel = card.startLabel?.ifEmpty { null }, endLabel = card.endLabel?.ifEmpty { null },
                 summitLabel = card.summitName?.ifEmpty { null } ?: context.getString(R.string.highest_point),
                 summitAltitude = altitude, road = road, madeWith = context.getString(R.string.card_made_with),
+                showsHeader = "header" !in hidden, showsStats = "stats" !in hidden,
             )
         }
     }
