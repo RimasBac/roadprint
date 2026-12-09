@@ -222,9 +222,9 @@ jobs:
             echo "::warning::No REVENUECAT_ANDROID_KEY secret: this build can't sell Pro (the paywall says it isn't available)."
           fi
           gradle -p android :app:bundleRelease
-          out="roadprint-1.0.0-${{ github.run_number }}.aab"
+          out="roadprint-1.1.0-${{ github.run_number }}.aab"
           if [ "$RP_TESTER_PRO" = YES ]; then
-            out="roadprint-1.0.0-${{ github.run_number }}-testerpro.aab"
+            out="roadprint-1.1.0-${{ github.run_number }}-testerpro.aab"
             echo "::notice::Tester Pro build: every install gets Pro free for 90 days. Closed testing only, never production."
           fi
           cp android/app/build/outputs/bundle/release/app-release.aab "$out"
