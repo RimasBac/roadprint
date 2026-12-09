@@ -23,7 +23,7 @@ android {
         // CI passes a rising number (ROADPRINT_VERSION_CODE, the run number); Play rejects a code it has seen.
         versionCode = (System.getenv("ROADPRINT_VERSION_CODE") ?: "1").toInt()
         // The iOS marketing version (project.yml MARKETING_VERSION).
-        versionName = "1.0.0"
+        versionName = "1.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         // RevenueCat's public Android SDK key (goog_…), injected by CI from the REVENUECAT_ANDROID_KEY secret like
         // iOS REVENUECAT_PUBLIC_KEY. Empty: nothing can be bought and the paywall says Pro isn't available.
