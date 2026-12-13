@@ -48,6 +48,30 @@ final class CoreLocationSourceTests: XCTestCase {
         XCTAssertEqual(signals.values, [true], "An older sample after a recent one must still be saved")
     }
 
+    func testOnlyReadinessChangesNotifyTheUIWhileEveryRouteFixIsDelivered() async {
+        let start = Date(timeIntervalSince1970: 1000)
+        let received = start.addingTimeInterval(60)
+        let (stream, continuation) = AsyncStream<TrackPoint>.makeStream()
+        let signals = SignalLog()
+        let session = CoreLocationSource.Session(
+            continuation: continuation, signalHandler: { signals.append($0) },
+            sessionStartedAt: start, now: { received })
+        let manager = CLLocationManager()
+        let times = [-4, -3, -2, -1].map { received.addingTimeInterval(Double($0)) }
+        for time in times.prefix(3) {
+            session.locationManager(manager, didUpdateLocations: [location(at: time)])
+        }
+        let error = NSError(domain: kCLErrorDomain, code: CLError.Code.locationUnknown.rawValue)
+        session.locationManager(manager, didFailWithError: error)
+        session.locationManager(manager, didFailWithError: error)
+        session.locationManager(manager, didUpdateLocations: [location(at: times[3])])
+        session.stop()
+        var saved: [Date] = []
+        for await point in stream { saved.append(point.timestamp) }
+        XCTAssertEqual(saved, times)
+        XCTAssertEqual(signals.values, [true, false, true])
+    }
+
     private func location(at timestamp: Date) -> CLLocation {
         CLLocation(coordinate: CLLocationCoordinate2D(latitude: 40, longitude: -110), altitude: 0,
                    horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: timestamp)

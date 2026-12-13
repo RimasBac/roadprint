@@ -19,12 +19,14 @@ import androidx.core.location.altitude.AltitudeConverterCompat
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
 import com.rimasbac.roadprint.ui.MainActivity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -43,14 +45,23 @@ class RecordingService : Service(), LocationListener {
         const val ACTION_STOP = "com.rimasbac.roadprint.STOP"
         private const val CHANNEL = "recording"
         private const val NOTIFICATION_ID = 1
+        // 100 m takes 3 s even at 120 km/h. Avoid asking GPS for a fix every second.
+        private const val MIN_INTERVAL_MS = 3_000L
+        private const val MIN_DISTANCE_M = 100f
 
         fun send(context: Context, action: String) {
-            context.startForegroundService(Intent(context, RecordingService::class.java).setAction(action))
+            val intent = Intent(context, RecordingService::class.java).setAction(action)
+            // End and recovery run from the visible app and only tear down capture.
+            if (action == ACTION_START || action == ACTION_RESUME) context.startForegroundService(intent)
+            else context.startService(intent)
         }
 
         /** After a recovery choice ended the trip: stop capture if it was resumed, else just go idle. */
         fun stopCapture(context: Context) {
-            if (RecordingState.flow.value is Recording.Active) send(context, ACTION_STOP) else RecordingState.set(Recording.Idle)
+            when (RecordingState.flow.value) {
+                is Recording.Active, Recording.Starting -> send(context, ACTION_STOP)
+                else -> RecordingState.set(Recording.Idle)
+            }
         }
     }
 
@@ -59,7 +70,8 @@ class RecordingService : Service(), LocationListener {
         data object End : Command
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Serialize registration and teardown with service callbacks. CoreRepo uses its own worker.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = Channel<Command>(Channel.UNLIMITED)
     private var listening = false
 
@@ -71,55 +83,64 @@ class RecordingService : Service(), LocationListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        when (intent?.action) {
-            ACTION_START -> scope.launch {
-                RecordingState.set(Recording.Starting)
-                try {
-                    val trip = CoreRepo.start()
-                    RecordingState.set(Recording.Active(trip.startedAtMs))
-                    listen()
-                } catch (e: Throwable) {
-                    fail(e)
-                }
-            }
-            ACTION_RESUME -> scope.launch {
-                try {
-                    val trip = CoreRepo.recording()
-                    if (trip == null) {
-                        RecordingState.set(Recording.Idle)
-                        stopSelf()
-                    } else {
-                        // iOS starts the GPS wait from the resumed session, not from the trip's start.
-                        RecordingState.set(Recording.Active(trip.startedAtMs, lastFixMs = System.currentTimeMillis()))
-                        listen()
-                    }
-                } catch (e: Throwable) {
-                    fail(e)
+        when (val action = intent?.action) {
+            ACTION_START, ACTION_RESUME -> {
+                if (!listening && RecordingState.flow.value != Recording.Starting &&
+                    RecordingState.flow.value != Recording.Ending) {
+                    scope.launch { begin(resume = action == ACTION_RESUME) }
                 }
             }
             ACTION_STOP -> {
-                stopListening()
                 RecordingState.set(Recording.Idle)
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                shutdown()
             }
-            ACTION_END -> {
+            ACTION_END -> if (RecordingState.flow.value != Recording.Ending) {
                 RecordingState.set(Recording.Ending)
                 stopListening()
                 queue.trySend(Command.End)
             }
+            else -> shutdown()
         }
         // A location service can't be restarted from the background: reopening the app resumes it.
         return START_NOT_STICKY
     }
 
+    private suspend fun begin(resume: Boolean) {
+        RecordingState.set(Recording.Starting)
+        try {
+            startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            val trip = if (resume) CoreRepo.recording() else CoreRepo.start()
+            // A recovery choice can stop capture while the core is opening the trip.
+            if (RecordingState.flow.value != Recording.Starting) return
+            if (trip == null) {
+                RecordingState.set(Recording.Idle)
+                shutdown()
+                return
+            }
+            val manager = getSystemService(LocationManager::class.java)
+            manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, MIN_INTERVAL_MS, MIN_DISTANCE_M,
+                this, Looper.getMainLooper())
+            listening = true
+            val resumedAt = if (resume) System.currentTimeMillis() else null
+            RecordingState.set(Recording.Active(trip.startedAtMs, lastFixMs = resumedAt))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            fail(e)
+            shutdown()
+        }
+    }
+
     private suspend fun handle(command: Command) {
         when (command) {
             is Command.Fix -> try {
-                val kept = CoreRepo.addFixes(JSONArray().put(fix(command.location)))
+                val kept = withContext(Dispatchers.IO) {
+                    CoreRepo.addFixes(JSONArray().put(fix(command.location)))
+                }
                 val state = RecordingState.flow.value
                 if (kept > 0 && state is Recording.Active) RecordingState.set(state.copy(lastFixMs = System.currentTimeMillis()))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 Log.w(TAG, "Fix not recorded", e)
             }
@@ -127,11 +148,12 @@ class RecordingService : Service(), LocationListener {
                 try {
                     val id = CoreRepo.end(System.currentTimeMillis())
                     RecordingState.set(Recording.Ended(id))
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Throwable) {
                     fail(e)
                 }
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                shutdown()
             }
         }
     }
@@ -144,7 +166,9 @@ class RecordingService : Service(), LocationListener {
             .put("t", location.time)
             .put("hAcc", if (location.hasAccuracy()) location.accuracy.toDouble() else -1.0)
         try {
-            AltitudeConverterCompat.addMslAltitudeToLocation(this, location)   // reads geoid data: worker thread
+            if (!LocationCompat.hasMslAltitude(location) && location.hasAltitude()) {
+                AltitudeConverterCompat.addMslAltitudeToLocation(this, location)
+            }
             if (LocationCompat.hasMslAltitude(location)) {
                 json.put("alt", LocationCompat.getMslAltitudeMeters(location))
                 if (LocationCompat.hasMslAltitudeAccuracy(location)) {
@@ -157,16 +181,10 @@ class RecordingService : Service(), LocationListener {
         return json
     }
 
-    private fun listen() {
-        if (listening) return
-        val manager = getSystemService(LocationManager::class.java)
-        try {
-            // About every 100 m, like iOS (distanceFilter 100, best accuracy).
-            manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 100f, this, Looper.getMainLooper())
-            listening = true
-        } catch (e: SecurityException) {
-            fail(e)
-        }
+    private fun shutdown() {
+        stopListening()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     private fun stopListening() {
@@ -176,7 +194,7 @@ class RecordingService : Service(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
-        queue.trySend(Command.Fix(location))
+        if (listening) queue.trySend(Command.Fix(location))
     }
 
     @Deprecated("Required on API < 30")

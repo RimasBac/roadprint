@@ -60,7 +60,8 @@ public final class AndroidCore: @unchecked Sendable {
         let now = clock()
 
         var recovery: [String: Any]?
-        if let active = try blocking({ try await recorder.resumeIfNeeded() }) {
+        let active = try blocking { try await recorder.resumeIfNeeded() }
+        if let active {
             switch TripAnalyzer().unfinishedTripAction(points: active.points, now: now) {
             case .forgotToEnd(_, let duration): recovery = ["kind": "forgotToEnd", "stopSeconds": duration]
             case .interrupted: recovery = ["kind": "interrupted"]
@@ -71,7 +72,7 @@ public final class AndroidCore: @unchecked Sendable {
             let processed = processor.process(trip)
             try blocking { try await store.save(processed) }
         }
-        let recording = (try blocking { try await store.activeTrip() }) != nil
+        let recording = active != nil
         lock.withLock {
             state = State(store: store, recorder: recorder, processor: processor, places: placeIndex, areas: areaNamer,
                           sessionStartedAt: recording ? now : nil)
@@ -256,8 +257,10 @@ public final class AndroidCore: @unchecked Sendable {
         let s = try current()
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "UTC")!
-        let trips = try blocking { try await s.store.allTrips() }.compactMap(HeatTripInfo.init)
-        let card = YearCardDisplay.make(trips: trips, year: year, now: clock(), calendar: calendar, unit: try Self.unit(unit),
+        let now = clock()
+        let inSeason = YearCardDisplay.targetYear(now: now, calendar: calendar) != nil
+        let trips = year == 0 && !inSeason ? [] : try blocking { try await s.store.allTrips() }.compactMap(HeatTripInfo.init)
+        let card = YearCardDisplay.make(trips: trips, year: year, now: now, calendar: calendar, unit: try Self.unit(unit),
                                         places: s.places, scene: scene)
         return try Self.encoder.encode(card)
     }

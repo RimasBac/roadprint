@@ -93,16 +93,49 @@ final class SwiftDataTripStoreTests: XCTestCase {
     }
 
     func testBatchedAppendFlushesAtThreshold() async throws {
-        let store = try makeStore()
+        let container = try SwiftDataTripStore.makeContainer(inMemory: true)
+        let store = SwiftDataTripStore(container: container, now: { Date(timeIntervalSince1970: 100) })
         let t = trip(at: 100, status: .recording)
         try await store.save(t)
         for i in 0..<45 {
             try await store.append([point(i)], toTripWithID: t.id, updatedAt: Date(timeIntervalSince1970: 1_000 + Double(i)))
         }
+        // A read on the writer would implicitly flush and hide a broken background save.
+        let before = try await SwiftDataTripStore(container: container).trip(id: t.id)
+        XCTAssertEqual(before?.points, (0..<40).map(point))
+        let backgroundStore: any TripStore = store
+        try await backgroundStore.flush()
+        let fetched = try await SwiftDataTripStore(container: container).trip(id: t.id)
+        XCTAssertEqual(fetched?.points, (0..<45).map(point))
+    }
+
+    func testCheckpointClearedWhenRecordingIsReplaced() async throws {
+        let store = try makeStore()
+        var t = trip(at: 100, status: .recording, points: 2)
+        try await store.save(t)
+        try await store.append([point(2)], toTripWithID: t.id, updatedAt: point(2).timestamp)
         try await store.flush()
+        t.points = [point(5)]
+        try await store.save(t)
+        try await store.append([point(6)], toTripWithID: t.id, updatedAt: point(6).timestamp)
         let fetched = try await store.trip(id: t.id)
-        XCTAssertEqual(fetched?.points.count, 45)
-        XCTAssertEqual(fetched?.points.last, point(44))
+        XCTAssertEqual(fetched?.points, [point(5), point(6)])
+    }
+
+    func testFailedReplacementDoesNotLoseOrDuplicatePendingFixes() async throws {
+        let store = try makeStore()
+        var t = trip(at: 100, status: .recording, points: 1)
+        try await store.save(t)
+        try await store.append([point(1)], toTripWithID: t.id, updatedAt: point(1).timestamp)
+        t.status = .completed
+        t.points[0].latitude = .nan
+        do {
+            try await store.save(t)
+            XCTFail("Expected encoding of the invalid point to fail")
+        } catch is EncodingError {}
+        try await store.flush()
+        let fetched = try await store.activeTrip()
+        XCTAssertEqual(fetched?.points, [point(0), point(1)])
     }
 
     // MARK: processing (ROA-43)

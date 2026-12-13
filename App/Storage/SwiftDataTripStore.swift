@@ -14,6 +14,7 @@ actor SwiftDataTripStore: TripStore {
     private let context: ModelContext
     private let now: @Sendable () -> Date
     private var pending: [UUID: (points: [TrackPoint], updatedAt: Date)] = [:]
+    private var checkpoint: (id: UUID, points: RecordingPointBuffer)?
     private var lastFlush: Date
 
     init(container: ModelContainer, now: @escaping @Sendable () -> Date = { Date() }) {
@@ -43,12 +44,13 @@ actor SwiftDataTripStore: TripStore {
     /// Removes records that share an `id` (ADR 0005 §5), keeping `TripDeduplicator`'s survivor.
     @discardableResult
     func removeDuplicates() throws -> Int {
-        try flush()
+        try flushPending()
         let records = try context.fetch(FetchDescriptor<TripRecord>(sortBy: [SortDescriptor(\.createdAt)]))
         guard Set(records.map(\.id)).count != records.count else { return 0 }
         let plan = TripDeduplicator.plan(try records.map(map))
         for index in plan.delete { context.delete(records[index]) }
         try context.save()
+        checkpoint = nil
         return plan.delete.count
     }
 
@@ -57,23 +59,29 @@ actor SwiftDataTripStore: TripStore {
     func deduplicate() throws { try removeDuplicates() }
 
     func save(_ trip: Trip) throws {
-        pending[trip.id] = nil
         let record = try fetchRecord(id: trip.id) ?? {
             let r = TripRecord()
             context.insert(r)
             return r
         }()
-        try apply(trip, to: record)
-        try context.save()
+        do {
+            try apply(trip, to: record)
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+        pending[trip.id] = nil
+        if checkpoint?.id == trip.id { checkpoint = nil }
     }
 
     func trip(id: UUID) throws -> Trip? {
-        try flush()
+        try flushPending()
         return try fetchRecord(id: id).map(map)
     }
 
     func allTrips() throws -> [Trip] {
-        try flush()
+        try flushPending()
         return try context.fetch(FetchDescriptor<TripRecord>(
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )).reduce(into: ([UUID: Bool](), [TripRecord]())) { acc, record in
@@ -83,7 +91,7 @@ actor SwiftDataTripStore: TripStore {
     }
 
     func activeTrip() throws -> Trip? {
-        try flush()
+        try flushPending()
         let recording = TripStatus.recording.rawValue
         var descriptor = FetchDescriptor<TripRecord>(
             predicate: #Predicate { $0.statusRaw == recording },
@@ -94,14 +102,15 @@ actor SwiftDataTripStore: TripStore {
     }
 
     func append(_ points: [TrackPoint], toTripWithID id: UUID, updatedAt: Date) throws {
-        guard try fetchRecord(id: id) != nil else { throw TripStoreError.tripNotFound(id) }
+        // Check once per batch. A flush fetches the latest record again before writing.
+        if pending[id] == nil, try fetchRecord(id: id) == nil { throw TripStoreError.tripNotFound(id) }
         var entry = pending[id] ?? (points: [], updatedAt: updatedAt)
         entry.points.append(contentsOf: points)
         entry.updatedAt = updatedAt
         pending[id] = entry
         let total = pending.values.reduce(0) { $0 + $1.points.count }
         if total >= Self.flushPointCount || now().timeIntervalSince(lastFlush) >= Self.flushInterval {
-            try flush()
+            try flushPending()
         }
     }
 
@@ -118,22 +127,42 @@ actor SwiftDataTripStore: TripStore {
             }
         }
         pending[id] = nil
+        if checkpoint?.id == id { checkpoint = nil }
     }
 
     /// Writes buffered points. Call on End and on backgrounding.
-    func flush() throws {
-        lastFlush = now()
+    func flush() async throws { try flushPending() }
+
+    private func flushPending() throws {
         guard !pending.isEmpty else { return }
-        let batch = pending
-        for (id, entry) in batch {
-            guard let record = try fetchRecord(id: id) else { pending[id] = nil; continue }
-            var points = try decodePoints(record.pointsData)
-            points.append(contentsOf: entry.points)
-            record.pointsData = try Self.encoder.encode(points)
-            record.updatedAt = entry.updatedAt
+        do {
+            for (id, entry) in pending {
+                guard let record = try fetchRecord(id: id) else {
+                    if checkpoint?.id == id { checkpoint = nil }
+                    continue
+                }
+                let stored = record.pointsData
+                var points = RecordingPointBuffer()
+                if let checkpoint, checkpoint.id == id, checkpoint.points.data == stored {
+                    points = checkpoint.points
+                } else {
+                    // A restart or a CloudKit edit invalidates the previously encoded prefix.
+                    try points.append(decodePoints(stored), encoder: Self.encoder)
+                }
+                try points.append(entry.points, encoder: Self.encoder)
+                record.pointsData = points.data
+                record.updatedAt = entry.updatedAt
+                checkpoint = (id, points)
+            }
+            try context.save()
+            pending = [:]
+            lastFlush = now()
+        } catch {
+            // A retry must append the still-pending fixes exactly once.
+            context.rollback()
+            checkpoint = nil
+            throw error
         }
-        try context.save()
-        pending = [:]
     }
 
     // MARK: Mapping

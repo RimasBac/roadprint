@@ -19,6 +19,7 @@ struct ShareCardSheet: View {
     @Environment(\.appEnvironment) private var environment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.scenePhase) private var scenePhase
     @State private var style: ShareCardStyle = .nightHighway
     @State private var format: Format = .picture
     @State private var cards: [ShareCardStyle: Prepared] = [:]
@@ -215,9 +216,11 @@ struct ShareCardSheet: View {
         switch page {
         case .nightHighway, .roadAtlas:
             if let card = cards[page] {
-                TimelineView(.animation(paused: !(page == style && format == .video))) { timeline in
+                let previewing = page == style && format == .video
+                let frameInterval = 1.0 / Double(CardVideoTiming.standard.fps)
+                TimelineView(.animation(minimumInterval: frameInterval, paused: !previewing || scenePhase != .active)) { timeline in
                     ShareCard(style: card.style, content: card.content, scene: card.scene, elevation: card.elevation,
-                              motion: page == style && format == .video ? CardMotion(time: Self.loop(timeline.date)) : .still)
+                              motion: previewing ? CardMotion(time: Self.loop(timeline.date)) : .still)
                 }
             } else {
                 thumbnailPlaceholder(page)

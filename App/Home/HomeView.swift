@@ -111,17 +111,21 @@ struct HomeView: View {
                     .accessibilityValue(Text(timerInterval: start...Date.distantFuture, countsDown: false))
                     .accessibilityIdentifier("elapsedTime")
             }
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                if model.locationAccess.state == .blocked {
-                    Text("Location is off. Your trip is still open. Enable location in Settings when parked.")
-                        .font(RPType.statLabel)
-                        .foregroundStyle(Color.RP.textSecondary)
-                } else if model.waitingForGPS(at: context.date) {
-                    Text("Waiting for GPS. Recording will continue when a signal is available.")
-                        .font(RPType.statLabel)
-                        .foregroundStyle(Color.RP.textSecondary)
-                        .accessibilityIdentifier("waitingForGPS")
+            if model.locationAccess.state == .blocked {
+                Text("Location is off. Your trip is still open. Enable location in Settings when parked.")
+                    .font(RPType.statLabel)
+                    .foregroundStyle(Color.RP.textSecondary)
+            } else if scenePhase == .active, let since = model.gpsUnavailableSince {
+                // Only the warning deadline can change this text. A fix removes the schedule.
+                TimelineView(.explicit([since, since.addingTimeInterval(LocationFixPolicy.freshnessInterval)])) { context in
+                    if model.waitingForGPS(at: context.date) {
+                        Text("Waiting for GPS. Recording will continue when a signal is available.")
+                            .font(RPType.statLabel)
+                            .foregroundStyle(Color.RP.textSecondary)
+                            .accessibilityIdentifier("waitingForGPS")
+                    }
                 }
+                .id(since)
             }
             Button {
                 Task { await model.end() }

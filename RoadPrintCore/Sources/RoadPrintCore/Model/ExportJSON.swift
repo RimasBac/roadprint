@@ -6,9 +6,10 @@ import Foundation
 public enum ExportJSON {
     public static func encoder() -> JSONEncoder {
         let encoder = JSONEncoder()
+        let formatter = DateFormatterBox(fractional: true)
         encoder.dateEncodingStrategy = .custom { date, enc in
             var container = enc.singleValueContainer()
-            try container.encode(makeFormatter(fractional: true).string(from: date))
+            try container.encode(formatter.string(from: date))
         }
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
         return encoder
@@ -16,11 +17,12 @@ public enum ExportJSON {
 
     public static func decoder() -> JSONDecoder {
         let decoder = JSONDecoder()
+        let fractional = DateFormatterBox(fractional: true)
+        let whole = DateFormatterBox(fractional: false)
         decoder.dateDecodingStrategy = .custom { dec in
             let container = try dec.singleValueContainer()
             let string = try container.decode(String.self)
-            if let date = makeFormatter(fractional: true).date(from: string)
-                ?? makeFormatter(fractional: false).date(from: string) {
+            if let date = fractional.date(from: string) ?? whole.date(from: string) {
                 return date
             }
             throw DecodingError.dataCorruptedError(
@@ -29,12 +31,24 @@ public enum ExportJSON {
         return decoder
     }
 
-    // Created per call: ISO8601DateFormatter is not Sendable.
-    private static func makeFormatter(fractional: Bool) -> ISO8601DateFormatter {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = fractional
-            ? [.withInternetDateTime, .withFractionalSeconds]
-            : [.withInternetDateTime]
-        return formatter
+    // Reuse a formatter across all timestamps in a document. The strategies are
+    // Sendable but ISO8601DateFormatter isn't, so serialize access within each coder.
+    private final class DateFormatterBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private let formatter = ISO8601DateFormatter()
+
+        init(fractional: Bool) {
+            formatter.formatOptions = fractional
+                ? [.withInternetDateTime, .withFractionalSeconds]
+                : [.withInternetDateTime]
+        }
+
+        func string(from date: Date) -> String {
+            lock.withLock { formatter.string(from: date) }
+        }
+
+        func date(from string: String) -> Date? {
+            lock.withLock { formatter.date(from: string) }
+        }
     }
 }

@@ -1,7 +1,9 @@
 package com.rimasbac.roadprint.recording
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** What the recording service is doing, for the Record screen. The service is the only writer. */
 sealed interface Recording {
@@ -12,6 +14,11 @@ sealed interface Recording {
     data object Ending : Recording
     data class Ended(val tripId: String) : Recording
     data class Failed(val message: String) : Recording
+}
+
+/** Navigation observes each session once. Only the visible clock needs individual fix times. */
+internal fun Flow<Recording>.sessionChanges(): Flow<Recording> = distinctUntilChanged { previous, next ->
+    previous is Recording.Active && next is Recording.Active && previous.startedAtMs == next.startedAtMs
 }
 
 object RecordingState {

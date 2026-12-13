@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.rimasbac.roadprint.BuildConfig
 import com.rimasbac.roadprint.R
@@ -37,6 +38,7 @@ import com.rimasbac.roadprint.design.Tokens
 import com.rimasbac.roadprint.recording.Recording
 import com.rimasbac.roadprint.recording.RecordingService
 import com.rimasbac.roadprint.recording.RecordingState
+import com.rimasbac.roadprint.recording.sessionChanges
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -104,7 +106,8 @@ class MainActivity : ComponentActivity() {
         var summaryTrip by remember { mutableStateOf<String?>(null) }
         val stacks = remember { mapOf(Tab.Drive to mutableStateListOf<Route>(), Tab.Map to mutableStateListOf(), Tab.You to mutableStateListOf()) }
         val stack = stacks.getValue(tab)
-        val recording by RecordingState.flow.collectAsState()
+        val sessions = remember { RecordingState.flow.sessionChanges().flowWithLifecycle(lifecycle) }
+        val recording by sessions.collectAsState(initial = RecordingState.flow.value)
         val recovery by CoreRepo.recovery.collectAsState()
 
         val requestedTab by debugTab
@@ -132,7 +135,8 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.weight(1f)) {
                 when (val top = stack.lastOrNull()) {
                     null -> when (tab) {
-                        Tab.Drive -> DriveScreen(onOpenTrip = { stack.add(Route.Trip(it)) }, onAllTrips = { stack.add(Route.AllTrips) })
+                        Tab.Drive -> DriveScreen(recording, lifecycle, onOpenTrip = { stack.add(Route.Trip(it)) },
+                            onAllTrips = { stack.add(Route.AllTrips) })
                         Tab.Map -> MyMapScreen()
                         Tab.You -> YouScreen(onAllTrips = { stack.add(Route.AllTrips) }, onCredits = { stack.add(Route.Credits) }, onOpenTrip = ::openTrip)
                     }

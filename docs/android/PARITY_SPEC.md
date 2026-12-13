@@ -89,7 +89,7 @@ Read-only. Nothing was edited. Sources: every file under `App/` listed in the ta
 **Recording state** (spacing 24; tab bar hidden):
 1. "Recording · tap End when parked." (body)
 2. Elapsed timer, live (`Text(timerInterval:)`, counts up, H:MM:SS). statNumber font, monospaced. Accessibility label "Elapsed time".
-3. A status line rechecked every 1 s (statLabel, secondary):
+3. A status line (statLabel, secondary). On iOS it changes with permission, signal readiness or the warning deadline. Android checks the last fix on the visible timer tick.
    - if location is blocked: "Location is off. Your trip is still open. Enable location in Settings when parked."
    - else if there has been no recent fix for at least **15 s**: "Waiting for GPS. Recording will continue when a signal is available."
 4. "End Trip" primary button, disabled while busy.
@@ -113,7 +113,7 @@ Read-only. Nothing was edited. Sources: every file under `App/` listed in the ta
 **Capture**
 - `LocationFixPolicy(sessionStartedAt:)`. `gpsUnavailableSince` is cleared on a fix that is both accepted and recent.
 - Every point goes through `recorder.record([point])`.
-- The CoreLocation settings are **PLATFORM**: best accuracy, distanceFilter 100 m, automotiveNavigation, never pauses, background updates on, blue background indicator. Android needs a foreground service. `RecordingService.kt` already exists.
+- iOS requests nearest-ten-metre accuracy, a 100 m distance filter and `automotiveNavigation`. Automatic pauses stay off and the blue indicator stays on during background recording. Android's location foreground service uses a 3 s minimum interval and a 100 m distance filter. Both apps keep capturing with the display off and stop sensor updates on End.
 
 **End flow, in order**
 1. Stop capture and drain the consumer.

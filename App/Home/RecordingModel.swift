@@ -33,7 +33,7 @@ final class RecordingModel {
 
     func waitingForGPS(at date: Date) -> Bool {
         guard isRecording, let since = gpsUnavailableSince else { return false }
-        return date.timeIntervalSince(since) >= 15
+        return date.timeIntervalSince(since) >= LocationFixPolicy.freshnessInterval
     }
     private(set) var rows: [TripRowData] = []
     private(set) var replayFinished = false
@@ -299,10 +299,11 @@ final class RecordingModel {
         self.source = source
         let fixPolicy = LocationFixPolicy(sessionStartedAt: now())
         gpsUnavailableSince = fixPolicy.sessionStartedAt
-        if let live = source as? CoreLocationSource {
-            live.setSignalHandler { [weak self] available in
+        let live = source as? CoreLocationSource
+        if let live {
+            live.setSignalHandler { [weak self, weak live] available in
                 Task { @MainActor in
-                    guard let self, self.isRecording else { return }
+                    guard let self, let live, self.source as? CoreLocationSource === live, self.isRecording else { return }
                     if available { self.gpsUnavailableSince = nil }
                     else if self.gpsUnavailableSince == nil { self.gpsUnavailableSince = self.now() }
                 }
@@ -313,7 +314,9 @@ final class RecordingModel {
         consumer = Task { [recorder] in
             for await point in stream {
                 lastTimestamp = point.timestamp
-                if fixPolicy.accepts(timestamp: point.timestamp, horizontalAccuracy: point.horizontalAccuracy),
+                // Live capture already reports readiness once for the whole Core Location batch.
+                if live == nil, gpsUnavailableSince != nil,
+                   fixPolicy.accepts(timestamp: point.timestamp, horizontalAccuracy: point.horizontalAccuracy),
                    fixPolicy.isRecent(timestamp: point.timestamp, receivedAt: now()) {
                     gpsUnavailableSince = nil
                 }
@@ -364,6 +367,8 @@ final class RecordingModel {
 
     /// Refreshes the lists after an import.
     func refreshTrips() async {
+        // The list is hidden during capture. All three end paths reload it before showing it again.
+        guard !isRecording else { return }
         do { try await reload() } catch { errorMessage = error.localizedDescription }
     }
 

@@ -59,13 +59,13 @@ android/app (Kotlin, Jetpack Compose, package com.rimasbac.roadprint)
 ### Data flow
 
 - **Recording.**
-  1. The service receives a `Location` about every 100 m (`minDistance` 100 m, like iOS's `distanceFilter`).
+  1. The service requests a `Location` at least 3 s and 100 m apart. The distance filter matches iOS.
   2. It converts the altitude to sea level with `AltitudeConverterCompat` (Android reports altitude above the ellipsoid; ADR 0007). If the conversion fails, the altitude is dropped. A wrong altitude is worse than none.
   3. Every 10 fixes, or every 60 s, it sends a JSON batch to `Core.addFixes`.
   4. Swift applies `LocationFixPolicy` (fixes from before this session are dropped), then `TripRecorder.record`.
 - **End.** `Core.end(nowMs)` runs `TripRecorder.end`, then `TripProcessor.process` with the loaded indexes, then `store.save`. It returns the processed trip's ID. If processing fails, the raw points are kept, and processing is retried at the next `open`, mirroring iOS `TripProcessingService.processPending`.
 - **Screens.** `Core.list(unit)` and `Core.detail(id, unit, width, height)` return display JSON. Distances are already converted to km or mi, and altitudes to m or ft. Place names and nouns come from `TripPlaceSummary`. The map comes from `MapSceneBuilder`. Kotlin turns the values into text with `strings.xml` and draws (AGENTS.md §7 rule 9).
-- **Storage.** `<filesDir>/trips/<uuid>.json`, the same `Trip` JSON as export (`ExportJSON`), written atomically: temp file, then rename. `append` rewrites the active trip's file. At a fix every 100 m, a 1,000 km trip is about 10,000 points, about 1 MB, written every 10 fixes. That's acceptable for 0.1; an append-only points file is a later optimisation.
+- **Storage.** `<filesDir>/trips/<uuid>.json` uses the export schema and atomic replacement. At 20 buffered points or the next fix after 30 s, the store encodes the new points and reuses the saved array if the file still matches its last checkpoint. It writes one complete, compact JSON document each time. Restarting or replacing the file forces a fresh decode. Backgrounding and ending the trip also persist buffered fixes.
 
 ### Units
 

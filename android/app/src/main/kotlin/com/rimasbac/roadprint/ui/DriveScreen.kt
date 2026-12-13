@@ -42,6 +42,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.rimasbac.roadprint.R
 import com.rimasbac.roadprint.core.CoreRepo
 import com.rimasbac.roadprint.core.Overview
@@ -72,10 +74,9 @@ private enum class LocationAlert { Off, PreciseOff }
 
 /** The Drive tab (iOS HomeView). */
 @Composable
-fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
+fun DriveScreen(state: Recording, lifecycle: Lifecycle, onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
     val context = LocalContext.current
     val p = LocalPalette.current
-    val state by RecordingState.flow.collectAsState()
     val changed by CoreRepo.tripsChanged.collectAsState()
     var rows by remember { mutableStateOf<List<TripRow>?>(null) }
     var overview by remember { mutableStateOf<Overview?>(null) }
@@ -130,7 +131,7 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
         ) {
             TokenText(stringResource(R.string.drive_title), Tokens.Type.screenTitle)
             when (val s = state) {
-                is Recording.Active, Recording.Ending -> RecordingBlock(s, onEnd = {
+                is Recording.Active, Recording.Ending -> RecordingBlock(s, lifecycle, located, onEnd = {
                     haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                     RecordingService.send(context, RecordingService.ACTION_END)
                 })
@@ -213,11 +214,9 @@ fun DriveScreen(onOpenTrip: (String) -> Unit, onAllTrips: () -> Unit) {
 }
 
 @Composable
-private fun RecordingBlock(state: Recording, onEnd: () -> Unit) {
+private fun RecordingBlock(state: Recording, lifecycle: Lifecycle, located: Boolean, onEnd: () -> Unit) {
     val p = LocalPalette.current
-    val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     // While the trip is finishing, iOS keeps the timer where it was, so the layout doesn't jump.
     val held = remember { LongArray(2) { -1L } }   // [start of the trip shown, when Ending began]; plain memory, not state
     if (state is Recording.Active) { held[0] = state.startedAtMs; held[1] = -1L }
@@ -226,12 +225,25 @@ private fun RecordingBlock(state: Recording, onEnd: () -> Unit) {
         TokenText(stringResource(R.string.recording_hint), Tokens.Type.body)
         if (state == Recording.Ending && held[0] >= 0) TokenText(Format.timer(held[1] - held[0]), Tokens.Type.statNumber)
         if (state is Recording.Active) {
+            // Read the latest fix on the visible clock tick. The service keeps recording
+            // with the screen off, and the first tick on return catches up immediately.
+            var since by remember(state.startedAtMs) { mutableLongStateOf(state.lastFixMs ?: state.startedAtMs) }
+            LaunchedEffect(lifecycle, state.startedAtMs) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        val active = RecordingState.flow.value as? Recording.Active ?: break
+                        if (active.startedAtMs != state.startedAtMs) break
+                        since = active.lastFixMs ?: active.startedAtMs
+                        now = System.currentTimeMillis()
+                        delay(1000)
+                    }
+                }
+            }
             val elapsedLabel = stringResource(R.string.elapsed_time)
             TokenText(Format.timer(now - state.startedAtMs), Tokens.Type.statNumber,
                 modifier = Modifier.semantics { contentDescription = elapsedLabel })
-            val since = state.lastFixMs ?: state.startedAtMs
             when {
-                !hasAnyLocation(context) -> TokenText(stringResource(R.string.location_off_recording), Tokens.Type.statLabel, p.textSecondary)
+                !located -> TokenText(stringResource(R.string.location_off_recording), Tokens.Type.statLabel, p.textSecondary)
                 now - since >= 15_000 -> TokenText(stringResource(R.string.waiting_for_gps), Tokens.Type.statLabel, p.textSecondary)
             }
         }

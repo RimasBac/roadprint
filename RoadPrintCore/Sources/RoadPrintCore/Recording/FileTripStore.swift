@@ -20,6 +20,20 @@ public actor FileTripStore: TripStore {
     }
     private var pending: [UUID: Pending] = [:]
 
+    // Keep only the most recent recording. File equality protects against a different
+    // store replacing the trip between checkpoints. All writes are still atomic.
+    private struct Checkpoint {
+        var metadata: Trip
+        var points: RecordingPointBuffer
+        var file: Data
+    }
+    private var checkpoint: Checkpoint?
+    private let recordingEncoder: JSONEncoder = {
+        let encoder = ExportJSON.encoder()
+        encoder.outputFormatting.remove(.prettyPrinted)
+        return encoder
+    }()
+
     public init(directory: URL) throws {
         self.directory = directory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -49,8 +63,9 @@ public actor FileTripStore: TripStore {
 
     /// Saving a whole trip replaces anything buffered for it.
     public func save(_ trip: Trip) throws {
-        pending[trip.id] = nil
         try write(trip)
+        pending[trip.id] = nil
+        if checkpoint?.metadata.id == trip.id { checkpoint = nil }
     }
 
     public func trip(id: UUID) -> Trip? {
@@ -86,12 +101,44 @@ public actor FileTripStore: TripStore {
     }
 
     private func flushTrip(_ id: UUID) throws {
-        guard let stored = read(url(for: id)) else { pending[id] = nil; throw TripStoreError.tripNotFound(id) }
-        try save(merged(stored))
+        guard let batch = pending[id] else { return }
+        let url = url(for: id)
+        let stored = try Data(contentsOf: url)
+        var next: Checkpoint
+        if let checkpoint, checkpoint.metadata.id == id, checkpoint.file == stored {
+            next = checkpoint
+        } else {
+            var trip = try ExportJSON.decoder().decode(Trip.self, from: stored)
+            guard trip.id == id else { throw TripStoreError.tripNotFound(id) }
+            guard trip.status == .recording, trip.route == nil else {
+                try save(merged(trip))
+                return
+            }
+            var points = RecordingPointBuffer()
+            try points.append(trip.points, encoder: recordingEncoder)
+            trip.points = []
+            next = Checkpoint(metadata: trip, points: points, file: stored)
+        }
+        next.metadata.updatedAt = batch.updatedAt
+        try next.points.append(batch.points, encoder: recordingEncoder)
+
+        // Fill the empty points array in freshly encoded metadata. Never splice into
+        // arbitrary file contents. Fall back to Codable if the encoder layout changes.
+        var file = try recordingEncoder.encode(next.metadata)
+        guard let key = file.range(of: Data("\"points\":[]".utf8)) else {
+            try save(merged(ExportJSON.decoder().decode(Trip.self, from: stored)))
+            return
+        }
+        file.replaceSubrange((key.upperBound - 2)..<key.upperBound, with: next.points.data)
+        try file.write(to: url, options: .atomic)
+        next.file = file
+        checkpoint = next
+        pending[id] = nil
     }
 
     public func delete(id: UUID) throws {
         pending[id] = nil
+        if checkpoint?.metadata.id == id { checkpoint = nil }
         let file = url(for: id)
         if FileManager.default.fileExists(atPath: file.path) {
             try FileManager.default.removeItem(at: file)

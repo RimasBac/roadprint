@@ -47,6 +47,7 @@ final class CoreLocationSource: LocationSource, @unchecked Sendable {
         private var manager: CLLocationManager?
         private var altimeter: CMAltimeter?
         private var stopped = false
+        private var lastSignal: Bool?
         // Fusion state, guarded by `lock`.
         private var relativeAltitude: Double?
         private var fusedAltitude: Double?
@@ -68,7 +69,8 @@ final class CoreLocationSource: LocationSource, @unchecked Sendable {
             if alreadyStopped { return }
             let manager = CLLocationManager()
             manager.delegate = self
-            manager.desiredAccuracy = kCLLocationAccuracyBest
+            // A route sample about every 100 m doesn't need turn-by-turn precision.
+            manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
             manager.distanceFilter = 100
             manager.activityType = .automotiveNavigation
             manager.pausesLocationUpdatesAutomatically = false
@@ -149,12 +151,22 @@ final class CoreLocationSource: LocationSource, @unchecked Sendable {
             }
             // A batch may contain both old and recent samples, in either order.
             // An entirely pre-session cache batch does not change this session's signal state.
-            if acceptedAny { signalHandler?(hasRecentFix) }
+            if acceptedAny { reportSignal(hasRecentFix) }
         }
 
         nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
             // Keep recording through a lost signal; the screen shows a delayed inline state.
-            signalHandler?(false)
+            reportSignal(false)
+        }
+
+        // Only a change in readiness needs a UI task. Route delivery stays independent.
+        private func reportSignal(_ available: Bool) {
+            let changed = lock.withLock {
+                guard !stopped, lastSignal != available else { return false }
+                lastSignal = available
+                return true
+            }
+            if changed { signalHandler?(available) }
         }
     }
 }

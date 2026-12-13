@@ -114,3 +114,69 @@ private func point(_ i: Int) -> TrackPoint {
     try await store.append([point(21)], toTripWithID: trip.id, updatedAt: fsT0.addingTimeInterval(31))
     #expect(try await FileTripStore(directory: folder).trip(id: trip.id)?.points.count == 22)
 }
+
+@Test func pointBufferMatchesTheSwiftDataFormatAndPreservesEarlierCheckpoints() throws {
+    var buffer = RecordingPointBuffer()
+    let encoder = JSONEncoder()
+    try buffer.append([], encoder: encoder)
+    #expect(buffer.data == Data("[]".utf8))
+    let first = TrackPoint(latitude: 40, longitude: -110, timestamp: fsT0.addingTimeInterval(0.125),
+                           horizontalAccuracy: 5, verticalAccuracy: nil)
+    try buffer.append([first], encoder: encoder)
+    let saved = buffer
+    try buffer.append([point(1), point(2)], encoder: encoder)
+    try buffer.append([], encoder: encoder)
+    #expect(try JSONDecoder().decode([TrackPoint].self, from: saved.data) == [first])
+    #expect(try JSONDecoder().decode([TrackPoint].self, from: buffer.data) == [first, point(1), point(2)])
+}
+
+@Test func fileStoreCheckpointsRemainReadableAcrossRestartsAndEnd() async throws {
+    let folder = try tempFolder()
+    var store = try FileTripStore(directory: folder)
+    var trip = Trip(createdAt: fsT0, points: [point(0)])
+    try await store.save(trip)
+    for i in 1...8 {
+        var fix = point(i)
+        fix.timestamp.addTimeInterval(0.125)
+        if i.isMultiple(of: 2) { fix.altitude = nil }
+        try await store.append([fix], toTripWithID: trip.id, updatedAt: fix.timestamp)
+        try await store.flush()
+        trip.points.append(fix)
+        trip.updatedAt = fix.timestamp
+        let reopened = try FileTripStore(directory: folder)
+        #expect(try await reopened.activeTrip() == trip)
+        if i == 4 { store = reopened }
+    }
+    let recorder = TripRecorder(store: store)
+    _ = try await recorder.resumeIfNeeded()
+    try await recorder.record([point(9)])
+    let ended = try await recorder.end(at: point(9).timestamp)
+    #expect(ended.points == trip.points + [point(9)])
+    #expect(try await FileTripStore(directory: folder).activeTrip() == nil)
+}
+
+@Test func fileStoreDiscardsStaleCheckpointAfterAnotherWriterAndRetriesFailedFlush() async throws {
+    let folder = try tempFolder()
+    let store = try FileTripStore(directory: folder)
+    let other = try FileTripStore(directory: folder)
+    var trip = Trip(createdAt: fsT0)
+    try await store.save(trip)
+    try await store.append([point(0)], toTripWithID: trip.id, updatedAt: fsT0)
+    try await store.flush()
+    trip.points = [point(2)]
+    try await other.save(trip)
+    try await store.append([point(3)], toTripWithID: trip.id, updatedAt: point(3).timestamp)
+    try await store.flush()
+    #expect(try await other.activeTrip()?.points == [point(2), point(3)])
+
+    // A corrupt file must never be patched with cached bytes. Restore it and retry.
+    let file = folder.appendingPathComponent(trip.id.uuidString.lowercased() + ".json")
+    let original = try Data(contentsOf: file)
+    try await store.append([point(4)], toTripWithID: trip.id, updatedAt: point(4).timestamp)
+    try Data("broken".utf8).write(to: file)
+    await #expect(throws: DecodingError.self) { try await store.flush() }
+    #expect(try Data(contentsOf: file) == Data("broken".utf8))
+    try original.write(to: file)
+    try await store.flush()
+    #expect(try await other.activeTrip()?.points == [point(2), point(3), point(4)])
+}
