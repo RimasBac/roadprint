@@ -4,6 +4,7 @@ An iPhone app for truck drivers that records trips like Strava, turns them into 
 
 - **Plan (source of truth):** [docs/plan/RoadPrint_Final_Plan.md](docs/plan/RoadPrint_Final_Plan.md)
 - **Mockups:** [docs/plan/mockups/](docs/plan/mockups/)
+- [Night and day print proposals](Design/cards/night-day/README.md) with full-size map cards and transparent photo overlays
 - **How builds reach the iPhone:** [docs/BUILD_PIPELINE.md](docs/BUILD_PIPELINE.md)
 - **Rules for AI agents:** [AGENTS.md](AGENTS.md)
 
